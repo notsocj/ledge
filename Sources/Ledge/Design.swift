@@ -47,6 +47,22 @@ enum Motion {
     static func ease(_ duration: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: duration) }
 }
 
+/// Digits roll to their new value as a countdown ticks; under Reduce Motion they just fade.
+struct RollingDigits<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))
+            .animation(Motion.easeOut(0.25), value: value)
+    }
+}
+
+extension View {
+    func rollingDigits<Value: Equatable>(_ value: Value) -> some View { modifier(RollingDigits(value: value)) }
+}
+
 /// The hardware notch's silhouette: straight sides, rounded bottom corners, and concave top corners
 /// that flare out into the screen edge. Both radii animate, so the island morphs instead of resizing.
 struct NotchShape: Shape {

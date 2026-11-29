@@ -100,7 +100,8 @@ struct NotchView: View {
                 Icon(name: onBreak ? "leaf-linear" : "stopwatch-bold", size: 15).foregroundStyle(onBreak ? .green : .orange)
             } trailing: {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(Countdown.format(app.countdown.remaining(at: context.date)))
+                    let text = Countdown.format(app.countdown.remaining(at: context.date))
+                    Text(text).rollingDigits(text)
                 }
             }
         case .media:

@@ -52,6 +52,7 @@ struct F1View: View {
                     .font(.system(size: counting ? 22 : 13, weight: .bold))
                     .monospacedDigit().foregroundStyle(Palette.paper)
                     .lineLimit(1).minimumScaleFactor(0.8)
+                    .rollingDigits(companion.countdown)
                 Text(counting ? "to lights out" : companion.isResultsPending ? "Race status" : "")
                     .font(Typeface.caption).foregroundStyle(Palette.graphite)
             }
@@ -216,6 +217,7 @@ struct F1CompactView: View {
             Text(companion.countdown)
                 .font(companion.isResultsPending ? Typeface.caption : Typeface.wing)
                 .lineLimit(1)
+                .rollingDigits(companion.countdown)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Formula 1, \(companion.weekend?.name ?? "next race"), \(companion.countdown)")
