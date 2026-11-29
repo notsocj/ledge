@@ -47,6 +47,22 @@ enum Motion {
     static func ease(_ duration: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: duration) }
 }
 
+extension Shape {
+    /// Liquid Glass on macOS 26 and later, always the dark variant so it reads on the black island;
+    /// the flat white fill on older systems.
+    @ViewBuilder func glass(_ fallback: Color = Palette.rail) -> some View {
+        if #available(macOS 26, *) {
+            // Black gives the glass nothing to refract, so a white tint and a lit top edge make it read.
+            Color.clear
+                .glassEffect(.regular.tint(.white.opacity(0.16)).interactive(), in: self)
+                .overlay(stroke(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+                .environment(\.colorScheme, .dark)
+        } else {
+            fill(fallback)
+        }
+    }
+}
+
 /// Digits roll to their new value as a countdown ticks; under Reduce Motion they just fade.
 struct RollingDigits<Value: Equatable>: ViewModifier {
     let value: Value

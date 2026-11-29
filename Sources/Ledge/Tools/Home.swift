@@ -255,7 +255,7 @@ private struct DayCell: View {
                     .foregroundStyle(today || selected ? Palette.paper : Palette.graphite)
                     .frame(width: 22, height: 22)
                     .background {
-                        if selected { Circle().fill(Palette.rail).matchedGeometryEffect(id: "day", in: namespace) }
+                        if selected { Circle().glass().matchedGeometryEffect(id: "day", in: namespace) }
                         if today { Circle().fill(Color(nsColor: .controlAccentColor)) } // your Mac's own accent color
                     }
                 Circle()

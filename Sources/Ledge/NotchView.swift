@@ -260,7 +260,7 @@ private struct TabPill: View {
             .frame(minWidth: 23, minHeight: 22)
             .background {
                 if selected {
-                    Capsule().fill(Palette.rail).matchedGeometryEffect(id: "pill", in: namespace)
+                    Capsule().glass().matchedGeometryEffect(id: "pill", in: namespace)
                 }
             }
             .contentShape(Capsule())
@@ -340,7 +340,7 @@ struct IconButton: View {
                 .id(symbol)
                 .transition(.blurReplace) // play ⇄ pause and similar swaps blur into each other
                 .frame(width: box, height: box)
-                .background(Circle().fill(hovering || active ? Palette.rail : Palette.well).opacity(hovering || active || plate ? 1 : 0))
+                .background(Circle().glass(hovering || active ? Palette.rail : Palette.well).opacity(hovering || active || plate ? 1 : 0))
                 .contentShape(Circle())
         }
         .buttonStyle(PressStyle())
