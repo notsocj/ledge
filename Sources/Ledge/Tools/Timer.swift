@@ -125,8 +125,7 @@ struct TimerView: View {
                             .font(Typeface.display)
                             .tracking(-1) // large digits read better slightly tighter
                             .foregroundStyle(countdown.isRunning ? Palette.paper : Palette.graphite)
-                            .contentTransition(.numericText(countsDown: true))
-                            .animation(Motion.easeOut(0.25), value: Int(remaining))
+                            .rollingDigits(Int(remaining))
                         Capsule()
                             .fill(Palette.rail)
                             .overlay(alignment: .leading) {
