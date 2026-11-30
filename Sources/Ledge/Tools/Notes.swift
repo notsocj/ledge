@@ -39,7 +39,7 @@ struct NotesView: View {
 
     var body: some View {
         TextEditor(text: $notes.text)
-            .font(.system(size: 13))
+            .font(.system(size: 13, design: .rounded))
             .foregroundStyle(Palette.paper)
             .scrollContentBackground(.hidden)
             .scrollIndicators(.never)
@@ -50,7 +50,7 @@ struct NotesView: View {
             .overlay(alignment: .topLeading) {
                 if notes.text.isEmpty {
                     Text("Jot something down")
-                        .font(.system(size: 13))
+                        .font(.system(size: 13, design: .rounded))
                         .foregroundStyle(Palette.ash)
                         .padding(.horizontal, 15)
                         .padding(.vertical, 10)

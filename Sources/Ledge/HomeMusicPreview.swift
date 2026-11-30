@@ -45,7 +45,7 @@ enum HomeMusicPreview {
         for (name, title, nowPlaying, widgets) in samples {
             let canvas = VStack(alignment: .leading, spacing: 18) {
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
                     .foregroundStyle(.black.opacity(0.7))
                 HomeWidgets(nowPlaying: nowPlaying, agenda: agenda, widgets: widgets, shown: true, open: { _ in })
                     .padding(24)

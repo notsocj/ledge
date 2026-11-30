@@ -21,11 +21,11 @@ enum Palette {
 }
 
 /// Corner radii nest: a shape inside the island is rounder the closer it sits to the island's own
-/// 32pt corner, so curves run parallel instead of fighting.
+/// 38pt corner, so curves run parallel instead of fighting.
 enum Radius {
-    static let control: CGFloat = 8
-    static let card: CGFloat = 12
-    static let well: CGFloat = 16
+    static let control: CGFloat = 10
+    static let card: CGFloat = 16
+    static let well: CGFloat = 20
 }
 
 enum Motion {
@@ -166,18 +166,18 @@ struct Icon: View {
 /// The type scale. Weight carries the hierarchy, so the line that matters reads first even at small
 /// sizes: bold for what something is, semibold for details you scan, medium for supporting text.
 enum Typeface {
-    static let display = Font.system(size: 40, weight: .bold).monospacedDigit()
-    static let heading = Font.system(size: 16, weight: .bold)
-    static let lyric = Font.system(size: 17, weight: .bold)
-    static let title = Font.system(size: 13, weight: .bold)
-    static let headline = Font.system(size: 12, weight: .semibold)
-    static let row = Font.system(size: 12, weight: .medium)
-    static let body = Font.system(size: 11, weight: .medium)
-    static let caption = Font.system(size: 10.5, weight: .medium)
-    static let label = Font.system(size: 11, weight: .bold)
-    static let value = Font.system(size: 11, weight: .semibold).monospacedDigit()
-    static let micro = Font.system(size: 9, weight: .bold)
-    static let wing = Font.system(size: 12, weight: .bold).monospacedDigit()
+    static let display = Font.system(size: 40, weight: .bold, design: .rounded).monospacedDigit()
+    static let heading = Font.system(size: 16, weight: .bold, design: .rounded)
+    static let lyric = Font.system(size: 17, weight: .bold, design: .rounded)
+    static let title = Font.system(size: 13, weight: .bold, design: .rounded)
+    static let headline = Font.system(size: 12, weight: .semibold, design: .rounded)
+    static let row = Font.system(size: 12, weight: .medium, design: .rounded)
+    static let body = Font.system(size: 11, weight: .medium, design: .rounded)
+    static let caption = Font.system(size: 10.5, weight: .medium, design: .rounded)
+    static let label = Font.system(size: 11, weight: .bold, design: .rounded)
+    static let value = Font.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit()
+    static let micro = Font.system(size: 9, weight: .bold, design: .rounded)
+    static let wing = Font.system(size: 12, weight: .bold, design: .rounded).monospacedDigit()
 }
 
 /// The one main action on a page: a white capsule.

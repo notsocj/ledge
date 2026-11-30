@@ -57,7 +57,7 @@ import SwiftUI
         print("\(name): island \(expanded ? 560 : 185 + F1CompactView.wingWidth(for: companion) * 2) × \(expanded ? islandHeight : 32)pt")
         let canvas = VStack(alignment: .leading, spacing: 18) {
             Text("F1 companion · Preview data")
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(.black.opacity(0.65))
+                .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.black.opacity(0.65))
             NotificationIsland(banner: nil, notchSize: CGSize(width: 185, height: 32),
                                restingSize: CGSize(width: 185 + F1CompactView.wingWidth(for: companion) * 2, height: 32),
                                expandedSize: expanded ? CGSize(width: 560, height: islandHeight) : nil) {

@@ -169,10 +169,10 @@ private struct PreviewSheet: View {
             VStack(alignment: .leading, spacing: 34) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Ledge notifications")
-                        .font(.system(size: 28, weight: .semibold))
+                        .font(.system(size: 28, weight: .semibold, design: .rounded))
                         .tracking(-0.7)
                     Text("A little context. Right when you need it.")
-                        .font(.system(size: 14))
+                        .font(.system(size: 14, design: .rounded))
                         .foregroundStyle(.black.opacity(0.55))
                 }
                 LazyVGrid(columns: [GridItem(.fixed(364), spacing: 44), GridItem(.fixed(364))], spacing: 28) {

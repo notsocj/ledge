@@ -127,7 +127,7 @@ private struct NotificationIslandPresentation<Content: View>: View, Animatable {
     var body: some View {
         let phase = min(1.08, max(0, progress))
         let corner = min(1, max(0, cornerProgress))
-        let surface = NotchShape(topRadius: 6 + 8 * corner, bottomRadius: 12 + 20 * corner,
+        let surface = NotchShape(topRadius: 6 + 8 * corner, bottomRadius: 12 + 26 * corner,
                                  bend: expanded || !moves ? 0 : NotificationGeometry.bend(at: phase))
         let reveal = moves ? NotificationGeometry.contentReveal(at: phase) : 1
         ZStack(alignment: .top) {

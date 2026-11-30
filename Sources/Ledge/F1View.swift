@@ -39,7 +39,7 @@ struct F1View: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(companion.weekend?.name ?? "Formula 1")
-                    .font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.paper)
+                    .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(Palette.paper)
                     .lineLimit(1).truncationMode(.tail)
                     .help(companion.weekend?.name ?? "Formula 1")
                 Text(companion.weekend.map { "Round \($0.round) · \($0.circuit)" } ?? "The next weekend will appear here.")
@@ -49,7 +49,7 @@ struct F1View: View {
             VStack(alignment: .trailing, spacing: 0) {
                 // A countdown is the biggest thing here; words like "Results pending" stay smaller.
                 Text(companion.countdown)
-                    .font(.system(size: counting ? 22 : 13, weight: .bold))
+                    .font(.system(size: counting ? 22 : 13, weight: .bold, design: .rounded))
                     .monospacedDigit().foregroundStyle(Palette.paper)
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .rollingDigits(companion.countdown)
@@ -111,7 +111,7 @@ struct F1View: View {
                 .lineLimit(1)
             if isNext, let start = session.start {
                 Text(Self.until(start, from: companion.now))
-                    .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                    .font(.system(size: 10, weight: .semibold, design: .rounded)).monospacedDigit()
                     .foregroundStyle(Palette.live)
                     .padding(.horizontal, 6).padding(.vertical, 1)
                     .background(Capsule().fill(Palette.live.opacity(0.16)))
@@ -171,7 +171,7 @@ struct F1View: View {
                             ChampagneBottle().frame(width: 20, height: 20).padding(-1)
                         } else {
                             Text("\(driver.position)")
-                                .font(.system(size: 10, weight: .bold)).foregroundStyle(.black)
+                                .font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.black)
                                 .frame(width: 18, height: 18)
                                 .background(Circle().fill(driver.position <= 3 ? Self.medals[driver.position - 1] : Palette.rail))
                         }
