@@ -8,55 +8,61 @@ import Observation
 final class InUse {
     private(set) var microphone = false
     private(set) var camera = false
-    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private let watch = HardwareWatch()
+    @ObservationIgnored private var started = false
 
     /// For snapshots.
     func showDemo(microphone: Bool, camera: Bool) { (self.microphone, self.camera) = (microphone, camera) }
 
     func start() {
-        guard timer == nil else { return }
-        refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
-        }
+        guard !started else { return }
+        started = true
+        watch.start { [weak self] in self?.refresh() }
     }
 
     func stop() {
-        timer?.invalidate()
-        timer = nil
+        started = false
+        watch.stop()
         (microphone, camera) = (false, false)
     }
 
     private func refresh() {
-        let mic = Self.microphoneRunning(), cam = Self.cameraRunning()
+        let input = Microphone.inputDevice, cameras = Self.cameras()
+        // Follow first, then read, so a change in between isn't missed. Devices come and go, so this repeats each time.
+        watch.follow(Set([.audio(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultInputDevice, kAudioObjectPropertyScopeGlobal),
+                          .camera(CMIOObjectID(kCMIOObjectSystemObject), CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices))]
+            + (input.map { [.audio($0, kAudioDevicePropertyDeviceIsRunningSomewhere, kAudioObjectPropertyScopeGlobal)] } ?? [])
+            + cameras.map { .camera($0, CMIOObjectPropertySelector(kCMIODevicePropertyDeviceIsRunningSomewhere)) }))
+        let mic = input.map { Self.isRunning(microphone: $0) } ?? false, cam = cameras.contains { Self.isRunning(camera: $0) }
         if mic != microphone { microphone = mic }
         if cam != camera { camera = cam }
     }
 
-    private static func microphoneRunning() -> Bool {
-        var id = AudioObjectID(0)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &id) == noErr, id != 0 else { return false }
+    private static func isRunning(microphone: AudioObjectID) -> Bool {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var running = UInt32(0)
-        size = UInt32(MemoryLayout<UInt32>.size)
-        address.mSelector = kAudioDevicePropertyDeviceIsRunningSomewhere
-        return AudioObjectGetPropertyData(id, &address, 0, nil, &size, &running) == noErr && running != 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(microphone, &address, 0, nil, &size, &running) == noErr && running != 0
     }
 
-    private static func cameraRunning() -> Bool {
-        var address = CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices),
-                                                mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
-                                                mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
+    private static func cameras() -> [CMIOObjectID] {
+        var address = address(kCMIOHardwarePropertyDevices)
         var size = UInt32(0)
-        guard CMIOObjectGetPropertyDataSize(CMIOObjectID(kCMIOObjectSystemObject), &address, 0, nil, &size) == noErr else { return false }
+        guard CMIOObjectGetPropertyDataSize(CMIOObjectID(kCMIOObjectSystemObject), &address, 0, nil, &size) == noErr else { return [] }
         var devices = [CMIOObjectID](repeating: 0, count: Int(size) / MemoryLayout<CMIOObjectID>.size)
         var used = UInt32(0)
-        guard CMIOObjectGetPropertyData(CMIOObjectID(kCMIOObjectSystemObject), &address, 0, nil, size, &used, &devices) == noErr else { return false }
-        address.mSelector = CMIOObjectPropertySelector(kCMIODevicePropertyDeviceIsRunningSomewhere)
-        return devices.contains { device in
-            var running = UInt32(0)
-            return CMIOObjectGetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &used, &running) == noErr && running != 0
-        }
+        guard CMIOObjectGetPropertyData(CMIOObjectID(kCMIOObjectSystemObject), &address, 0, nil, size, &used, &devices) == noErr else { return [] }
+        return devices
+    }
+
+    private static func isRunning(camera: CMIOObjectID) -> Bool {
+        var address = address(kCMIODevicePropertyDeviceIsRunningSomewhere)
+        var running = UInt32(0), used = UInt32(0)
+        return CMIOObjectGetPropertyData(camera, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &used, &running) == noErr && running != 0
+    }
+
+    private static func address(_ selector: Int) -> CMIOObjectPropertyAddress {
+        CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(selector), mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
+                                  mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
     }
 }

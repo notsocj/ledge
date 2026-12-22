@@ -7,21 +7,20 @@ import Observation
 final class Microphone {
     private(set) var isMuted = false
     @ObservationIgnored var onChange: ((Bool) -> Void)?
-    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private let watch = HardwareWatch()
+    @ObservationIgnored private var started = false
     @ObservationIgnored private var volumeBeforeMute: Float32?
 
     func start() {
-        guard timer == nil else { return }
-        refresh()
+        guard !started else { return }
+        started = true
         // The input can be muted elsewhere (a meeting app, another device), so keep the indicator honest.
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
-        }
+        watch.start { [weak self] in self?.refresh() }
     }
 
     func stop() {
-        timer?.invalidate()
-        timer = nil
+        started = false
+        watch.stop()
         isMuted = false
     }
 
@@ -42,17 +41,22 @@ final class Microphone {
     }
 
     private func refresh() {
-        guard let device = Self.inputDevice else { isMuted = false; return }
-        if let muted = Self.get(UInt32.self, selector: kAudioDevicePropertyMute, on: device) {
-            isMuted = muted != 0
-        } else {
-            isMuted = volumeBeforeMute != nil
+        let device = Self.inputDevice
+        if started {
+            watch.follow(Set([.audio(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultInputDevice, kAudioObjectPropertyScopeGlobal)]
+                + (device.map { [.audio($0, kAudioDevicePropertyMute, kAudioDevicePropertyScopeInput)] } ?? [])))
         }
+        var muted = false
+        if let device {
+            // No mute control: it's muted if we turned its volume down.
+            muted = Self.get(UInt32.self, selector: kAudioDevicePropertyMute, on: device).map { $0 != 0 } ?? (volumeBeforeMute != nil)
+        }
+        if muted != isMuted { isMuted = muted }
     }
 
     // MARK: Core Audio
 
-    private static var inputDevice: AudioObjectID? {
+    static var inputDevice: AudioObjectID? {
         var id = AudioObjectID(0)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
