@@ -24,7 +24,11 @@ final class NowPlaying {
     private(set) var artwork: NSImage?
     private(set) var accent: NSColor = .white
     private(set) var duration: TimeInterval = 0
-    private(set) var isPlaying = false
+    private(set) var isPlaying = false { didSet { if isPlaying != oldValue { playbackChanged() } } }
+    /// Paused for a while, or not played yet: the closed notch stops showing it until you press play.
+    private(set) var isIdle = true
+    @ObservationIgnored var idleAfter = Duration.seconds(60)
+    @ObservationIgnored private var idling: Task<Void, Never>?
     private(set) var appBundleID: String?
     private var elapsed: TimeInterval = 0
     private var elapsedAt = Date()
@@ -45,6 +49,15 @@ final class NowPlaying {
     // shortcut: assumes 1x playback speed, read payload["playbackRate"] if podcasts at 2x matter.
     func position(at date: Date) -> TimeInterval {
         isPlaying ? min(duration, elapsed + date.timeIntervalSince(elapsedAt)) : elapsed
+    }
+
+    private func playbackChanged() {
+        idling?.cancel()
+        if isPlaying { isIdle = false; return }
+        idling = Task {
+            try? await Task.sleep(for: idleAfter)
+            if !Task.isCancelled { isIdle = true }
+        }
     }
 
     func start() {

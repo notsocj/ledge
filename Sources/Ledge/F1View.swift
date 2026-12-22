@@ -193,6 +193,7 @@ struct F1View: View {
 struct F1CompactView: View {
     let companion: F1Companion
     let height: CGFloat
+    var dot: Color?
 
     /// The camera keeps its own space; the wings only reserve what their labels need.
     static func wingWidth(for companion: F1Companion) -> CGFloat {
@@ -204,7 +205,7 @@ struct F1CompactView: View {
     }
 
     var body: some View {
-        Wings(height: height) {
+        Wings(height: height, dot: dot) {
             F1Mark().frame(width: 28, height: 11)
         } trailing: {
             Text(companion.countdown)

@@ -38,43 +38,42 @@ struct NotchView: View {
     }
 
     /// What the closed island shows beside the notch, most urgent first.
-    private enum Closed: Equatable {
-        case drop, micMuted, inUse, timer, media, f1, nothing
+    private struct Closed: Equatable {
+        enum Content: Equatable { case drop, micMuted, live([ClosedActivity]), f1, nothing }
+        var content: Content
+        /// Green while a camera is on, orange for the microphone: the colours macOS uses for the same thing.
+        var dot: Color?
     }
 
     private var closedContent: Closed {
-        if model.fileDrag != nil { return .drop } // a file on its way: say where it can go
+        if model.fileDrag != nil { return Closed(content: .drop) } // a file on its way: say where it can go
         // A muted mic outranks everything: it's what you need to know before you speak.
-        if app.preferences.isOn(.micMute), app.microphone.isMuted { return .micMuted }
-        if app.preferences.isOn(.inUse), app.inUse.any { return .inUse }
-        for activity in app.preferences.layout.closedOrder {
-            switch activity {
-            case .timer where app.preferences.isOn(.timer) && app.countdown.isActive: return .timer
-            case .media where app.preferences.isOn(.media) && nowPlaying.hasTrack: return .media
-            default: continue
-            }
-        }
-        if app.showsF1Compact { return .f1 }
-        return .nothing
+        if app.preferences.isOn(.micMute), app.microphone.isMuted { return Closed(content: .micMuted) }
+        let live = ClosedActivity.sides(app.closedActivities)
+        let dot: Color? = !app.preferences.isOn(.inUse) ? nil : app.inUse.camera ? .green : app.inUse.microphone ? .orange : nil
+        return Closed(content: !live.isEmpty ? .live(live) : app.showsF1Compact ? .f1 : .nothing, dot: dot)
     }
 
     private var shapeSize: CGSize {
-        let wing: CGFloat = switch closedContent {
+        let closed = closedContent
+        var wing: CGFloat = switch closed.content {
         case .drop: 104
-        case .inUse: 64
         case .micMuted: 64
-        case .timer: 64
-        case .media: 44
+        case .live([.agent]): 88
+        case .live([.media]): 44
+        case .live(let live): live.count == 2 && live.contains(.meeting) ? 76 : 64
         case .f1: F1CompactView.wingWidth(for: app.f1)
         case .nothing: 0
         }
+        if closed.dot != nil { wing += wing == 0 ? 28 : 13 }
         return CGSize(width: model.notchSize.width + wing * 2, height: model.notchSize.height)
     }
 
     // MARK: Closed
 
     @ViewBuilder private var closed: some View {
-        switch closedContent {
+        let closed = closedContent
+        switch closed.content {
         case .drop:
             Wings(height: model.notchSize.height) {
                 DropHint()
@@ -89,41 +88,78 @@ struct NotchView: View {
                 Text("Muted").foregroundStyle(.red)
             }
             .accessibilityLabel("Microphone muted")
-        case .inUse:
-            // Green for camera, orange for microphone: the colours macOS uses for the same thing.
-            Wings(height: model.notchSize.height) {
-                HStack(spacing: 6) {
-                    if app.inUse.camera { Icon(name: "videocamera-linear", size: 15).foregroundStyle(.green) }
-                    if app.inUse.microphone { MicIcon(muted: false, size: 15).foregroundStyle(.orange) }
-                }
+        case .live(let live):
+            // Alone, an activity spans the notch: what it is, then its value. Two take a side each.
+            Wings(height: model.notchSize.height, dot: closed.dot) {
+                if live.count == 1 { mark(live[0]) } else { compact(live[0]) }
             } trailing: {
-                Text(app.inUse.camera ? "Live" : "Mic on").foregroundStyle(app.inUse.camera ? .green : .orange)
+                if live.count == 1 { value(live[0]) } else { compact(live[1]) }
             }
-            .accessibilityLabel(app.inUse.camera ? "Camera in use" : "Microphone in use")
-        case .timer:
-            Wings(height: model.notchSize.height) {
-                let onBreak = app.countdown.focus?.onBreak == true
-                Icon(name: onBreak ? "leaf-linear" : "stopwatch-bold", size: 15).foregroundStyle(onBreak ? .green : .orange)
-            } trailing: {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let text = Countdown.format(app.countdown.remaining(at: context.date))
-                    Text(text).rollingDigits(text)
-                }
-            }
-        case .media:
-            Wings(height: model.notchSize.height) {
-                Artwork(image: nowPlaying.artwork, size: model.notchSize.height - 12, radius: 5)
-            } trailing: {
-                Icon(name: "soundwave-bold", size: 16)
-                    .foregroundStyle(Color(nsColor: nowPlaying.accent))
-                    .opacity(nowPlaying.isPlaying ? 1 : 0.5)
-                    .animation(Motion.ease(0.2), value: nowPlaying.isPlaying)
-                    .accessibilityLabel(nowPlaying.isPlaying ? "Playing" : "Paused")
-            }
-        case .nothing:
-            EmptyView()
         case .f1:
-            F1CompactView(companion: app.f1, height: model.notchSize.height)
+            F1CompactView(companion: app.f1, height: model.notchSize.height, dot: closed.dot)
+        case .nothing:
+            if closed.dot != nil { Wings(height: model.notchSize.height, dot: closed.dot) {} trailing: {} }
+        }
+    }
+
+    private var onBreak: Bool { app.countdown.focus?.onBreak == true }
+
+    @ViewBuilder private func mark(_ activity: ClosedActivity) -> some View {
+        switch activity {
+        case .agent:
+            let name = model.waitingAgents.last?.name ?? "Claude"
+            Icon(name: name == "Codex" ? "codex-logo" : "claude-logo", size: 16)
+                .accessibilityHidden(false)
+                .accessibilityLabel("\(name) needs you")
+        case .meeting:
+            Icon(name: "calendar-linear", size: 15).foregroundStyle(Palette.notificationIris)
+        case .timer:
+            Icon(name: onBreak ? "leaf-linear" : "stopwatch-bold", size: 15).foregroundStyle(onBreak ? .green : .orange)
+        case .media:
+            Artwork(image: nowPlaying.artwork, size: model.notchSize.height - 12, radius: 5)
+        }
+    }
+
+    @ViewBuilder private func value(_ activity: ClosedActivity) -> some View {
+        switch activity {
+        case .agent:
+            Text("Needs you").foregroundStyle(Palette.notificationIris).accessibilityHidden(true) // the mark says it
+        case .meeting:
+            ticking { max(0, app.meetingAlerts.next?.timeIntervalSince($0) ?? 0) }.accessibilityHint("Until your meeting")
+        case .timer:
+            ticking { app.countdown.remaining(at: $0) }
+        case .media:
+            Icon(name: "soundwave-bold", size: 16)
+                .foregroundStyle(Color(nsColor: nowPlaying.accent))
+                .opacity(nowPlaying.isPlaying ? 1 : 0.5)
+                .animation(Motion.ease(0.2), value: nowPlaying.isPlaying)
+                .accessibilityLabel(nowPlaying.isPlaying ? "Playing" : "Paused")
+        }
+    }
+
+    /// One side's worth of an activity, when another has the other side.
+    @ViewBuilder private func compact(_ activity: ClosedActivity) -> some View {
+        switch activity {
+        case .agent:
+            mark(.agent) // only ever here while it waits, so the logo says enough
+        case .meeting:
+            HStack(spacing: 4) {
+                mark(.meeting)
+                value(.meeting)
+            }
+        case .timer:
+            value(.timer).foregroundStyle(onBreak ? .green : .orange) // the colour stands in for its icon
+        case .media:
+            mark(.media)
+                .opacity(nowPlaying.isPlaying ? 1 : 0.5)
+                .animation(Motion.ease(0.2), value: nowPlaying.isPlaying)
+        }
+    }
+
+    private func ticking(_ remaining: @escaping (Date) -> TimeInterval) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let text = Countdown.format(remaining(context.date))
+            Text(text).rollingDigits(text)
         }
     }
 
@@ -297,6 +333,8 @@ struct MicIcon: View {
 /// Content on both sides of the physical notch while the island is closed.
 struct Wings<Leading: View, Trailing: View>: View {
     let height: CGFloat
+    /// The camera or microphone is on.
+    var dot: Color?
     @ViewBuilder let leading: Leading
     @ViewBuilder let trailing: Trailing
 
@@ -304,7 +342,13 @@ struct Wings<Leading: View, Trailing: View>: View {
         HStack {
             leading
             Spacer()
-            trailing
+            HStack(spacing: 7) {
+                trailing
+                if let dot {
+                    Circle().fill(dot).frame(width: 6, height: 6)
+                        .accessibilityLabel(dot == .green ? "Camera in use" : "Microphone in use")
+                }
+            }
         }
         .font(Typeface.wing)
         .foregroundStyle(Palette.paper)

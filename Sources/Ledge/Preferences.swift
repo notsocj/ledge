@@ -116,13 +116,13 @@ enum Tool: String, CaseIterable, Identifiable {
         case .windowSnapping: "Drag a window to a screen edge, or ⌃⌥ + arrow keys or Return. Needs Accessibility."
         case .menuBarHider: "Adds Choose Menu Bar Icons… to Ledge's menu, which opens macOS's settings for which apps show icons."
         case .colorPicker: "⌃⌥P, or the pipette on Home: pick any color on screen. It's copied as hex and kept in the Colors tab."
-        case .meetingAlerts: "A heads-up beside the notch two minutes before each meeting. Uses your calendar."
+        case .meetingAlerts: "A heads-up two minutes before each meeting, then a countdown beside the notch until it starts. Uses your calendar."
         case .worldClock: "Up to three cities' times in Home's status row. Choose them below."
         case .micMute: "⌃⌥M, or the mic button on Home: mutes your input in every app, with a red mark in the notch."
         case .ports: "What's listening on localhost, like your dev servers, with Open and Stop."
         case .audioOutput: "Switch between speakers, AirPods and other outputs from Home."
-        case .agentAlerts: "The notch lights up when Claude Code or Codex finishes or needs you. Connect them below."
-        case .inUse: "Shows beside the notch while any app is using your microphone or camera."
+        case .agentAlerts: "The notch lights up when Claude Code or Codex finishes or needs you, and keeps showing a waiting agent until you open it. Connect them below."
+        case .inUse: "A dot beside the notch while any app is using your camera (green) or microphone (orange)."
         case .f1: "Next-race countdown, weekend times and the latest podium from Jolpica. Off by default; results update after the race."
         }
     }

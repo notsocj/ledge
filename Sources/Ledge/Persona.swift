@@ -73,7 +73,7 @@ enum Persona: String, CaseIterable, Identifiable {
         }
     }
 
-    /// What shows beside the closed notch when both are live. Banners always come first.
+    /// Which of these leads beside the closed notch. A waiting agent and a meeting about to start come before both.
     var closedOrder: [ClosedActivity] {
         switch self {
         case .creator, .essentials: [.media, .timer]
@@ -84,7 +84,15 @@ enum Persona: String, CaseIterable, Identifiable {
 
 enum HomeWidget: Equatable { case media, week }
 enum StatusChip: CaseIterable, Equatable { case timer, shelf, clipboard, battery, cpu, claude, codex, clocks }
-enum ClosedActivity: Equatable { case timer, media }
+enum ClosedActivity: Equatable {
+    case agent, meeting, timer, media
+
+    /// The closed notch has two sides, so two activities show at most. Artwork always sits on the left.
+    static func sides(_ live: [ClosedActivity]) -> [ClosedActivity] {
+        let shown = live.prefix(2)
+        return shown.filter { $0 == .media } + shown.filter { $0 != .media }
+    }
+}
 
 /// Everything the island's arrangement depends on, worked out from the chosen personas.
 struct Layout: Equatable {

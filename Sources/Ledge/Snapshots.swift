@@ -102,6 +102,33 @@ enum Snapshots {
         app.preferences.preview = [.essentials] // no mic or camera indicator in front of the music
         try? await Task.sleep(for: .milliseconds(900))
         capture(host, "closed-media", in: folder)
+        // Two at once, and each of the others alone.
+        app.preferences.preview = Persona.allCases
+        app.countdown.startFocus()
+        app.inUse.showDemo(microphone: true, camera: false)
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-timer+media", in: folder)
+        app.countdown.cancel()
+        app.inUse.showDemo(microphone: false, camera: true)
+        app.model.agent(WaitingAgent(name: "Claude", project: "ledge"), waiting: true)
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-agent+media", in: folder)
+        app.inUse.showDemo(microphone: false, camera: false)
+        app.meetingAlerts.count(downTo: .now.addingTimeInterval(105))
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-agent+meeting", in: folder)
+        app.model.agent(WaitingAgent(name: "Claude", project: "ledge"), waiting: false)
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-meeting+media", in: folder)
+        app.meetingAlerts.count(downTo: nil)
+        app.preferences.preview = [.developer] // agents without music in the way
+        app.nowPlaying.showDemo(title: "", artist: "", album: "", artwork: NSImage(), duration: 0, elapsed: 0)
+        app.model.agent(WaitingAgent(name: "Claude", project: "ledge"), waiting: true)
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-agent", in: folder)
+        app.model.agent(WaitingAgent(name: "Claude", project: "ledge"), waiting: false)
+        app.nowPlaying.showDemo(title: "Afterglow", artist: "Northbound", album: "Long Way Home", artwork: demoArtwork(), duration: 214, elapsed: 5)
+        app.preferences.preview = [.essentials]
         let banners: [(String, Banner)] = [
             ("agent-waiting", .agent(name: "Claude", waiting: true, project: "ledge")),
             ("agent-done", .agent(name: "Codex", waiting: false, project: "website")),

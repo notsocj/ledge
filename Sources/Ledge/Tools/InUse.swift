@@ -10,7 +10,8 @@ final class InUse {
     private(set) var camera = false
     @ObservationIgnored private var timer: Timer?
 
-    var any: Bool { microphone || camera }
+    /// For snapshots.
+    func showDemo(microphone: Bool, camera: Bool) { (self.microphone, self.camera) = (microphone, camera) }
 
     func start() {
         guard timer == nil else { return }

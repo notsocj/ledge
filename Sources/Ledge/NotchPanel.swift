@@ -30,7 +30,15 @@ final class NotchModel {
     /// Space above and below a tab's content inside the open island.
     static let contentInsets = (top: CGFloat(8), bottom: CGFloat(10))
 
-    var expanded = false { didSet { updateNotificationAvailability(); onResize?() } }
+    var expanded = false {
+        didSet {
+            if expanded { waitingAgents = [] } // opening the island counts as having seen them
+            updateNotificationAvailability()
+            onResize?()
+        }
+    }
+    /// Agents still waiting on you after their banner has gone, oldest first.
+    private(set) var waitingAgents: [WaitingAgent] = []
     var notchSize = CGSize(width: 180, height: 32)
     var tab: Tool = .home { didSet { onResize?() } }
     /// Each tab's measured content height, so the island fits what it shows and reopening doesn't resize again.
@@ -68,7 +76,14 @@ final class NotchModel {
         synchronizeNotifications(delivered: notifications.submit(banner, seconds: seconds, at: .now))
     }
 
+    /// An agent asked for you, or finished: finishing clears only that agent's own request in that project.
+    func agent(_ agent: WaitingAgent, waiting: Bool) {
+        waitingAgents.removeAll { $0 == agent }
+        if waiting { waitingAgents.append(agent) }
+    }
+
     func removeNotifications(for tool: Tool) {
+        if tool == .agentAlerts { waitingAgents = [] }
         synchronizeNotifications(delivered: notifications.remove(where: { $0.sourceTool == tool }, at: .now))
     }
 
@@ -102,6 +117,8 @@ final class NotchModel {
     }
 }
 
+struct WaitingAgent: Equatable { let name, project: String }
+
 enum FileDrag { case far, near }
 
 /// Owns the island window and every tool. The window is a fixed, expanded-size panel pinned to the
@@ -126,7 +143,7 @@ final class NotchController {
     let ports = Ports()
     let inUse = InUse()
     let agents = AgentAlerts.shared
-    private lazy var meetingAlerts = MeetingAlerts(agenda: agenda)
+    private(set) lazy var meetingAlerts = MeetingAlerts(agenda: agenda)
     let notes = Notes()
     let stats = SystemStats()
     private let mediaKeys = MediaKeys()
@@ -152,9 +169,19 @@ final class NotchController {
     var showsF1Compact: Bool {
         preferences.isOn(.f1) && model.tab == .f1 && model.fileDrag == nil
             && !(preferences.isOn(.micMute) && microphone.isMuted)
-            && !(preferences.isOn(.inUse) && inUse.any)
-            && !(preferences.isOn(.timer) && countdown.isActive)
-            && !(preferences.isOn(.media) && nowPlaying.hasTrack)
+            && closedActivities.isEmpty
+    }
+
+    /// Everything worth showing beside the closed notch right now, most important first.
+    var closedActivities: [ClosedActivity] {
+        ([.agent, .meeting] + preferences.layout.closedOrder).filter { activity in
+            switch activity {
+            case .agent: preferences.isOn(.agentAlerts) && !model.waitingAgents.isEmpty
+            case .meeting: preferences.isOn(.meetingAlerts) && meetingAlerts.next != nil
+            case .timer: preferences.isOn(.timer) && countdown.isActive
+            case .media: preferences.isOn(.media) && nowPlaying.hasTrack && !nowPlaying.isIdle
+            }
+        }
     }
 
     init() {
@@ -287,7 +314,9 @@ final class NotchController {
         guard parts.count >= 2, let agent = AgentAlerts.Agent(rawValue: parts[0]) else { return }
         let waiting = parts[1] == "waiting"
         let project = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "project" }?.value ?? ""
-        showBanner(.agent(name: agent == .claude ? "Claude" : "Codex", waiting: waiting, project: project), seconds: waiting ? 10 : 6)
+        let name = agent == .claude ? "Claude" : "Codex"
+        model.agent(WaitingAgent(name: name, project: project), waiting: waiting)
+        showBanner(.agent(name: name, waiting: waiting, project: project), seconds: waiting ? 10 : 6)
     }
 
     func pickColor() {
@@ -343,7 +372,7 @@ final class NotchController {
                 HotKeys.unregister(12)
             }
         case .meetingAlerts: on ? meetingAlerts.start() : meetingAlerts.stop()
-        case .inUse: on ? inUse.start() : inUse.stop()
+        case .inUse: on && Snapshots.folder == nil ? inUse.start() : inUse.stop()
         case .audioOutput: if on { audioOutputs.refresh() }
         case .ports, .agentAlerts: break // ports scan while their tab is open; agent links arrive by URL
         case .home, .shelf, .calendar, .timer, .notes, .stats, .menuBarHider, .worldClock: break // nothing to start or stop
