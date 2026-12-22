@@ -87,7 +87,7 @@ struct HomeWidgets: View {
                 }
                 // Always last, at the edge, so it's in the same spot whatever else Home shows.
                 if let claude {
-                    ClaudeTile(limit: claude) { open(.stats) }.entrance(widgets.count, shown)
+                    ClaudeReading(limit: claude) { open(.stats) }.entrance(widgets.count, shown)
                 }
             }
             .frame(height: MediaWidget.artworkSize)
@@ -184,7 +184,7 @@ private struct MediaWidget: View {
 
 // MARK: Tiles
 
-/// The small square Home's readings share: the Claude limit and today's date.
+/// The small square behind today's date, marking it as the button that opens the week.
 private struct HomeTile<Content: View>: View {
     var selected = false
     let action: () -> Void
@@ -204,21 +204,29 @@ private struct HomeTile<Content: View>: View {
     }
 }
 
-private struct ClaudeTile: View {
+/// Just the mark and a number, quiet until you point at it or the limit is nearly spent.
+private struct ClaudeReading: View {
     let limit: Limit
     let openStats: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         let percent = "\(Int(limit.percent.rounded()))%"
         let detail = "Claude limit: \(percent) used" + (limit.resetsAt.map { ", resets in \(Meter.until($0))" } ?? "")
-        HomeTile(action: openStats) {
-            VStack(spacing: 5) {
-                Icon(name: "claude-logo", size: 15)
+        Button(action: openStats) {
+            HStack(spacing: 5) {
+                Icon(name: "claude-logo", size: 13)
                 Text(percent)
-                    .font(Typeface.headline.monospacedDigit())
-                    .foregroundStyle(limit.percent >= 90 ? Palette.warning : Palette.paper)
+                    .font(Typeface.value)
+                    .foregroundStyle(limit.percent >= 90 ? Palette.warning : hovering ? Palette.paper : Palette.graphite)
             }
+            .fixedSize()
+            .frame(height: 28) // taller than it looks, so it's easy to click
+            .contentShape(Rectangle())
         }
+        .buttonStyle(PressStyle())
+        .onHover { hovering = $0 }
+        .animation(Motion.ease(0.15), value: hovering)
         .help(detail)
         .accessibilityLabel(detail)
     }
