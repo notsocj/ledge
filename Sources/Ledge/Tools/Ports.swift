@@ -83,7 +83,6 @@ struct PortsView: View {
                     Text(ports.listeners.count == 1 ? "1 server on localhost" : "\(ports.listeners.count) servers on localhost")
                         .font(Typeface.caption)
                         .foregroundStyle(Palette.graphite)
-                        .padding(.leading, 8)
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 2) {
                             ForEach(ports.listeners) { PortRow(listener: $0, stop: { ports.stop($0) }) }
@@ -91,8 +90,7 @@ struct PortsView: View {
                     }
                     .frame(height: CGFloat(min(ports.listeners.count, 5)) * 34 - 2)
                     .clipShape(.rect(cornerRadius: Radius.inner, style: .continuous))
-                    .padding(8)
-                    .tile()
+                    .padding(.horizontal, -10) // row text lines up with the page; the hover fill reaches past it
                 }
             }
         }

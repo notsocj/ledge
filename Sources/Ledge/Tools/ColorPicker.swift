@@ -78,13 +78,8 @@ struct ColorsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button(action: pick) {
-                HStack(spacing: 12) {
-                    Icon(name: "pipette-linear", size: 17)
-                        .foregroundStyle(Palette.paper)
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(Palette.rail))
-                    VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text("Pick a color")
                             .font(Typeface.title)
                             .foregroundStyle(Palette.paper)
@@ -95,13 +90,9 @@ struct ColorsView: View {
                     Spacer(minLength: 8)
                     Text("⌃⌥P")
                         .font(Typeface.value)
-                        .foregroundStyle(Palette.graphite)
-                        .padding(.horizontal, 10)
-                        .frame(height: 26)
-                        .background(Capsule().fill(Palette.rail))
+                        .foregroundStyle(Palette.ash)
+                    IconButton(symbol: "pipette-linear", label: "Pick a color", size: 15, box: 44, active: true, action: pick)
                 }
-            }
-            .buttonStyle(CardStyle())
             if !picker.colors.isEmpty {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 10) {
                     ForEach(picker.colors, id: \.self) { hex in
@@ -115,10 +106,11 @@ struct ColorsView: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.95)))
                     }
                 }
-                .padding(.horizontal, 4)
+                .padding(.top, 6)
                 Button("Clear") { withAnimation(Motion.easeOut(0.2)) { picker.clear() } }
                     .buttonStyle(SecondaryStyle())
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, -10)
             }
         }
         .animation(Motion.easeOut(0.2), value: picker.colors)

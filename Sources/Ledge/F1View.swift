@@ -1,20 +1,18 @@
 import SwiftUI
 
 /// A quiet companion inside the existing island. Data changes never replay the island's spring.
-/// Weight sets the reading order: the race and the countdown, then the session that's next (highlighted),
+/// Weight sets the reading order: the race and the countdown, then the session that's next (green),
 /// then the rest of the weekend and the last podium.
 struct F1View: View {
     let companion: F1Companion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            header.padding(.horizontal, 8)
+        VStack(alignment: .leading, spacing: 14) {
+            header
 
-            HStack(spacing: 8) {
-                schedule.padding(8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).tile()
-                podium.padding(12)
-                    .frame(width: 188).frame(maxHeight: .infinity, alignment: .topLeading).tile()
+            HStack(alignment: .top, spacing: 28) {
+                schedule.frame(maxWidth: .infinity, alignment: .topLeading)
+                podium.frame(width: 164, alignment: .topLeading)
             }
             .fixedSize(horizontal: false, vertical: true)
 
@@ -29,7 +27,6 @@ struct F1View: View {
                     .help("Schedule and published results by Jolpica · CC BY-NC-SA 4.0")
             }
             .font(Typeface.caption)
-            .padding(.horizontal, 8).padding(.bottom, 4)
         }
         .animation(nil, value: companion.now)
     }
@@ -42,7 +39,7 @@ struct F1View: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(companion.weekend?.name ?? "Formula 1")
-                    .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(Palette.paper)
+                    .font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(Palette.paper)
                     .lineLimit(1).truncationMode(.tail)
                     .help(companion.weekend?.name ?? "Formula 1")
                 Text(companion.weekend.map { "Round \($0.round) · \($0.circuit)" } ?? "The next weekend will appear here.")
@@ -52,7 +49,7 @@ struct F1View: View {
             VStack(alignment: .trailing, spacing: 0) {
                 // A countdown is the biggest thing here; words like "Results pending" stay smaller.
                 Text(companion.countdown)
-                    .font(.system(size: counting ? 22 : 13, weight: .bold, design: .rounded))
+                    .font(.system(size: counting ? 22 : 13, weight: .semibold, design: .rounded))
                     .monospacedDigit().foregroundStyle(Palette.paper)
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .rollingDigits(companion.countdown)
@@ -88,7 +85,7 @@ struct F1View: View {
     }
 
     /// One session: a status mark, its name, then its day and time in aligned columns.
-    /// Done sessions fade, the next one sits on a highlight with how long until it starts, and the race has a flag.
+    /// Done sessions fade, the next one says in green how long until it starts, and the race has a flag.
     private func sessionRow(_ session: F1Session, done: Bool, isNext: Bool) -> some View {
         let isRace = session.id == "race"
         let emphasis = isNext || (isRace && !done)
@@ -105,7 +102,7 @@ struct F1View: View {
                     Circle().strokeBorder(Palette.graphite, lineWidth: 1).frame(width: 6, height: 6)
                 }
             }
-            .frame(width: 18)
+            .frame(width: 18, alignment: .leading)
 
             Text(session.title)
                 .font(emphasis ? Typeface.headline : Typeface.row)
@@ -115,8 +112,6 @@ struct F1View: View {
                 Text(Self.until(start, from: companion.now))
                     .font(.system(size: 10, weight: .semibold, design: .rounded)).monospacedDigit()
                     .foregroundStyle(Palette.live)
-                    .padding(.horizontal, 6).padding(.vertical, 1)
-                    .background(Capsule().fill(Palette.live.opacity(0.16)))
                     .padding(.leading, 6)
                     .fixedSize()
             }
@@ -132,10 +127,6 @@ struct F1View: View {
                 .frame(minWidth: 58, alignment: .trailing)
         }
         .frame(height: 22)
-        .padding(.leading, 0).padding(.trailing, 6)
-        .background {
-            if isNext { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Palette.well) }
-        }
         .help("\(session.title), \(session.dayLabel()) · \(session.timeLabel())")
         .accessibilityElement(children: .combine)
     }

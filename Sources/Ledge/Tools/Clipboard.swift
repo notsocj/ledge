@@ -87,10 +87,9 @@ struct ClipboardView: View {
                     Spacer()
                     Button("Clear") { withAnimation(Motion.easeOut(0.2)) { history.clear() } }
                         .buttonStyle(SecondaryStyle())
-                        .padding(.trailing, -2)
+                        .padding(.trailing, -10)
                 }
                 .font(Typeface.caption)
-                .padding(.leading, 8)
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 2) {
                         ForEach(history.entries) { entry in
@@ -107,8 +106,7 @@ struct ClipboardView: View {
                 }
                 .frame(height: CGFloat(min(history.entries.count, 5)) * 32 - 2) // up to five rows, then it scrolls
                 .clipShape(.rect(cornerRadius: Radius.inner, style: .continuous))
-                .padding(8)
-                .tile()
+                .padding(.horizontal, -10) // row text lines up with the page; the hover fill reaches past it
             }
         }
     }

@@ -9,7 +9,7 @@ struct HomeView: View {
     @State private var shown = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 14) {
             if !widgets.isEmpty {
                 HomeWidgets(nowPlaying: app.nowPlaying, agenda: app.agenda, widgets: widgets, shown: shown, open: open)
             }
@@ -20,8 +20,7 @@ struct HomeView: View {
                     if chips { StatusRow(app: app, open: open) } else { Spacer(minLength: 0) }
                     if actions { QuickActions(app: app) }
                 }
-                .padding(.leading, 8)
-                .frame(height: 32)
+                .frame(height: 28)
                 .entrance(2, shown)
             }
         }
@@ -47,8 +46,8 @@ struct HomeView: View {
     }
 }
 
-/// Shared by Home and its isolated visual preview. Each widget gets half the content width;
-/// a single widget takes the whole row.
+/// Shared by Home and its isolated visual preview. The week keeps a fixed width and the song takes
+/// the rest; a single widget takes the whole row.
 struct HomeWidgets: View {
     let nowPlaying: NowPlaying
     let agenda: Agenda
@@ -57,15 +56,15 @@ struct HomeWidgets: View {
     let open: (Tool) -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 24) {
             ForEach(Array(widgets.enumerated()), id: \.offset) { index, widget in
                 switch widget {
-                case .media: MediaWidget(nowPlaying: nowPlaying, wide: widgets.count == 1) { open(.media) }.entrance(index, shown)
-                case .week: WeekWidget(agenda: agenda).entrance(index, shown)
+                case .media: MediaWidget(nowPlaying: nowPlaying, wide: widgets.count == 1, first: index == 0) { open(.media) }.entrance(index, shown)
+                case .week: WeekWidget(agenda: agenda).frame(maxWidth: widgets.count == 1 ? .infinity : 212).entrance(index, shown)
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true) // both tiles as tall as the taller one
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -94,12 +93,13 @@ private struct MediaWidget: View {
     let nowPlaying: NowPlaying
     /// Alone on Home, the player also has room for progress beside its controls.
     var wide = false
+    var first = true
     let openPlayer: () -> Void
     private let artworkSize: CGFloat = 88
 
     var body: some View {
-        HStack(spacing: 12) {
-            ArtworkButton(nowPlaying: nowPlaying, size: artworkSize, label: "Open the player", action: openPlayer)
+        HStack(spacing: 16) {
+            ArtworkButton(nowPlaying: nowPlaying, size: artworkSize, label: "Open the player", glows: first, action: openPlayer)
 
             VStack(alignment: .leading, spacing: 0) {
                 // Song and artist only; the album and lyrics are a click away in the Music tab.
@@ -141,10 +141,7 @@ private struct MediaWidget: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: artworkSize, alignment: nowPlaying.hasTrack ? .topLeading : .leading)
         }
-        .padding(10)
-        .padding(.trailing, 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .artTile(nowPlaying.hasTrack ? Color(nsColor: nowPlaying.accent) : nil)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .animation(Motion.easeOut(0.25), value: nowPlaying.appBundleID)
     }
 }
@@ -165,7 +162,6 @@ private struct WeekWidget: View {
             .font(Typeface.title)
             .lineLimit(1)
             .contentTransition(.opacity)
-            .padding(.leading, 4)
             HStack(spacing: 0) {
                 ForEach(agenda.weekDays, id: \.self) { day in
                     DayCell(day: day, selected: Calendar.current.isDate(day, inSameDayAs: selected),
@@ -174,15 +170,12 @@ private struct WeekWidget: View {
                     }
                 }
             }
+            .padding(.horizontal, -8) // the outer dates, centred in their columns, line up with the text
             dayDetail
-                .padding(.leading, 4)
                 .id(selected)
                 .transition(.opacity)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .tile()
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     @ViewBuilder private var dayDetail: some View {
@@ -190,11 +183,7 @@ private struct WeekWidget: View {
         case .granted:
             let events = agenda.events(on: selected)
             if events.isEmpty {
-                Label {
-                    Text(Calendar.current.isDateInToday(selected) ? "Nothing else today" : "Nothing on \(selected.formatted(.dateTime.weekday(.wide)))")
-                } icon: {
-                    Icon(name: "calendar-linear", size: 13)
-                }
+                Text(Calendar.current.isDateInToday(selected) ? "Nothing else today" : "Nothing on \(selected.formatted(.dateTime.weekday(.wide)))")
                     .font(Typeface.caption)
                     .foregroundStyle(Palette.ash)
                     .padding(.top, 2)
@@ -238,11 +227,11 @@ private struct DayCell: View {
                     .foregroundStyle(Palette.ash)
                 Text(day.formatted(.dateTime.day()))
                     .font(Typeface.value)
-                    .foregroundStyle(today || selected ? Palette.paper : Palette.graphite)
+                    .foregroundStyle(selected ? .black : today ? Palette.paper : Palette.graphite)
                     .frame(width: 22, height: 22)
                     .background {
-                        if selected { Circle().fill(Palette.rail).matchedGeometryEffect(id: "day", in: namespace) }
-                        if today { Circle().fill(Color(nsColor: .controlAccentColor)) } // your Mac's own accent color
+                        if today { Circle().fill(Palette.rail) } // still marked while another day is picked
+                        if selected { Circle().fill(Palette.paper).matchedGeometryEffect(id: "day", in: namespace) }
                     }
                 Circle()
                     .fill(Palette.ash)
@@ -311,9 +300,8 @@ private struct QuickActions: View {
         HStack(spacing: 2) {
             ForEach(actions, id: \.self) { button(for: $0) }
         }
-        .padding(2)
-        .background(Capsule().fill(Palette.well)) // one dock, not a row of separate circles
         .fixedSize()
+        .padding(.trailing, -6) // the last icon lines up with the edge, not its hover circle
     }
 
     @ViewBuilder private func button(for action: Action) -> some View {
@@ -353,7 +341,7 @@ private struct StatusRow: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             // In your personas' order. Chips that don't fit are left out whole, least important first,
             // rather than every chip being squeezed into "…".
-            PriorityRow(spacing: 16) {
+            PriorityRow(spacing: 20) {
                 ForEach(app.preferences.layout.chips, id: \.self) { kind in
                     chip(for: kind, at: context.date)
                 }
@@ -390,9 +378,9 @@ private struct StatusRow: View {
         case .timer:
             chip("stopwatch-linear", Countdown.format(app.countdown.remaining(at: date)), tint: .orange, opens: .timer)
         case .shelf:
-            chip("inbox-linear", app.shelf.files.count == 1 ? "1 file" : "\(app.shelf.files.count) files", opens: .shelf)
+            chip(nil, app.shelf.files.count == 1 ? "1 file" : "\(app.shelf.files.count) files", opens: .shelf)
         case .clipboard:
-            chip("copy-linear", "\(app.clipboard.entries.count) copied", opens: .clipboard)
+            chip(nil, "\(app.clipboard.entries.count) copied", opens: .clipboard)
         case .battery:
             let battery = app.stats.battery!
             chip(battery.onPower ? "battery-charge-linear" : "battery-full-linear", "\(battery.percent)%", opens: .stats)
@@ -400,16 +388,16 @@ private struct StatusRow: View {
             chip("cpu-linear", "\(Int((app.stats.cpu! * 100).rounded()))%", opens: .stats)
         case .claude:
             if case .limit(let limit) = app.usage.claude {
-                chip("claude-logo", "Claude \(Int(limit.percent.rounded()))%", warn: limit.percent >= 90, opens: .stats)
+                chip(nil, "Claude \(Int(limit.percent.rounded()))%", warn: limit.percent >= 90, opens: .stats)
             }
         case .codex:
             if case .limit(let limit) = app.usage.codex {
-                chip("codex-logo", "Codex \(Int(limit.percent.rounded()))%", warn: limit.percent >= 90, opens: .stats)
+                chip(nil, "Codex \(Int(limit.percent.rounded()))%", warn: limit.percent >= 90, opens: .stats)
             }
         case .clocks:
             // Each city is its own chip, so the row can keep the first ones when space runs out.
             ForEach(app.worldClock.zones, id: \.self) { zone in
-                Chip(symbol: zone == app.worldClock.zones.first ? "earth-linear" : nil, caption: WorldClock.city(zone),
+                Chip(symbol: nil, caption: WorldClock.city(zone),
                      text: WorldClock.time(zone, at: date), tint: Palette.ash, action: nil)
             }
         }
@@ -417,8 +405,9 @@ private struct StatusRow: View {
 
     private func isOn(_ tool: Tool) -> Bool { app.preferences.isOn(tool) }
 
-    private func chip(_ symbol: String, _ text: String, tint: Color = Palette.ash, warn: Bool = false, opens tool: Tool) -> some View {
-        Chip(symbol: symbol, text: text, tint: warn ? Palette.warning : tint) { open(tool) }
+    /// Only bare numbers, like a battery level, need an icon to say what they are.
+    private func chip(_ symbol: String?, _ text: String, tint: Color = Palette.ash, warn: Bool = false, opens tool: Tool) -> some View {
+        Chip(symbol: symbol, text: text, tint: warn ? Palette.warning : tint, warn: warn) { open(tool) }
     }
 }
 
@@ -428,6 +417,7 @@ private struct Chip: View {
     var caption: String?
     let text: String
     let tint: Color
+    var warn = false
     /// Nil for read-only chips like the clocks.
     let action: (() -> Void)?
     @State private var hovering = false
@@ -447,7 +437,7 @@ private struct Chip: View {
         HStack(spacing: 4) {
             if let symbol { Icon(name: symbol, size: 12).foregroundStyle(tint) }
             if let caption { Text(caption).fontWeight(.medium).foregroundStyle(Palette.ash) }
-            Text(text).foregroundStyle(hovering ? Palette.paper : Palette.graphite)
+            Text(text).foregroundStyle(warn ? Palette.warning : hovering ? Palette.paper : Palette.graphite)
         }
         .font(Typeface.value)
         .lineLimit(1)

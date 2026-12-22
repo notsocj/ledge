@@ -9,7 +9,7 @@ enum Palette {
     static let ash = Color.white.opacity(0.46)
     /// Fills for controls and selections.
     static let rail = Color.white.opacity(0.14)
-    /// The surface of a tile, the one container everything in the open island sits in.
+    /// The faintest fill: a row under the pointer, and the tiles in Stats.
     static let well = Color.white.opacity(0.08)
     static let warning = Color(nsColor: .systemOrange) // a usage limit is nearly spent
     static let live = Color(nsColor: .systemGreen) // something running right now
@@ -49,34 +49,19 @@ enum Motion {
 }
 
 extension View {
-    /// Puts content on a tile. With `level`, the tile itself fills from the left, so a countdown needs
-    /// no separate progress bar.
-    func tile(radius: CGFloat = Radius.tile, level: Double? = nil, tint: Color = .clear) -> some View {
-        background {
-            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-            Palette.well
-                .overlay(alignment: .leading) {
-                    if let level {
-                        GeometryReader { geometry in
-                            tint.frame(width: geometry.size.width * min(1, max(0, level)))
-                        }
-                    }
-                }
-                .clipShape(shape)
-        }
+    /// The box behind each reading in Stats. Everywhere else content sits straight on the black.
+    func tile(radius: CGFloat = Radius.tile) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Palette.well))
     }
 
-    /// A tile lit by the album art's own colour, strongest at the corner where the art sits.
-    func artTile(_ accent: Color?) -> some View {
+    /// The cover's own colour, glowing softly around it. It fades out before the hardware notch, whose
+    /// black would otherwise show as a cut-out.
+    func artGlow(_ accent: Color?) -> some View {
         background {
-            RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
-                .fill(Palette.well)
-                .overlay {
-                    RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
-                        .fill(LinearGradient(colors: [(accent ?? .clear).opacity(0.38), (accent ?? .clear).opacity(0.06)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                }
+            RadialGradient(colors: [(accent ?? .clear).opacity(0.42), .clear], center: .center, startRadius: 20, endRadius: 125)
+                .frame(width: 250, height: 250)
                 .animation(Motion.easeOut(0.25), value: accent)
+                .allowsHitTesting(false)
         }
     }
 }
@@ -185,19 +170,19 @@ struct Icon: View {
 }
 
 /// The type scale. Weight carries the hierarchy, so the line that matters reads first even at small
-/// sizes: bold for what something is, semibold for details you scan, medium for supporting text.
+/// sizes: semibold for what something is and the values you scan, medium for supporting text.
 enum Typeface {
-    static let display = Font.system(size: 40, weight: .bold, design: .rounded).monospacedDigit()
+    static let display = Font.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit()
     static let heading = Font.system(size: 16, weight: .bold, design: .rounded)
-    static let lyric = Font.system(size: 17, weight: .bold, design: .rounded)
-    static let title = Font.system(size: 13, weight: .bold, design: .rounded)
+    static let lyric = Font.system(size: 17, weight: .semibold, design: .rounded)
+    static let title = Font.system(size: 14, weight: .semibold, design: .rounded)
     static let headline = Font.system(size: 12, weight: .semibold, design: .rounded)
     static let row = Font.system(size: 12, weight: .medium, design: .rounded)
     static let body = Font.system(size: 11, weight: .medium, design: .rounded)
     static let caption = Font.system(size: 10.5, weight: .medium, design: .rounded)
-    static let label = Font.system(size: 11, weight: .bold, design: .rounded)
+    static let label = Font.system(size: 11, weight: .semibold, design: .rounded)
     static let value = Font.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit()
-    static let micro = Font.system(size: 9, weight: .bold, design: .rounded)
+    static let micro = Font.system(size: 9, weight: .semibold, design: .rounded)
     static let wing = Font.system(size: 12, weight: .bold, design: .rounded).monospacedDigit()
 }
 
@@ -266,29 +251,6 @@ struct TintedStyle: ButtonStyle {
                 .background(Capsule().fill(Palette.rail).opacity(hovering ? 1.6 : 1))
                 .contentShape(Capsule())
                 .scaleEffect(configuration.isPressed ? 0.96 : 1)
-                .onHover { hovering = $0 }
-                .animation(Motion.ease(0.15), value: hovering)
-                .animation(Motion.easeOut(0.16), value: configuration.isPressed)
-        }
-    }
-}
-
-/// A whole row that's one button: a tile that brightens under the pointer and dips when pressed.
-struct CardStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Card(configuration: configuration)
-    }
-
-    private struct Card: View {
-        let configuration: ButtonStyleConfiguration
-        @State private var hovering = false
-
-        var body: some View {
-            configuration.label
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(hovering ? Palette.rail : Palette.well))
-                .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
-                .scaleEffect(configuration.isPressed ? 0.98 : 1)
                 .onHover { hovering = $0 }
                 .animation(Motion.ease(0.15), value: hovering)
                 .animation(Motion.easeOut(0.16), value: configuration.isPressed)

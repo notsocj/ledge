@@ -4,7 +4,6 @@ struct NotchView: View {
     let app: NotchController
     @State private var lyrics: [LyricLine]? // nil while looking them up
     @State private var tabDirection: CGFloat = 1
-    @Namespace private var pill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var model: NotchModel { app.model }
@@ -152,17 +151,18 @@ struct NotchView: View {
 
     private var tabbed: some View {
         VStack(spacing: 0) {
-            // Tab pills on both sides of the notch. One namespace, so the selection pill travels
-            // between them, passing behind the notch.
+            // Tabs on both sides of the notch.
             HStack(spacing: 0) {
-                TabPills(tabs: app.leftTabs, selection: model.tab, namespace: pill, select: select)
+                TabBar(tabs: app.leftTabs, selection: model.tab, select: select)
                 Spacer(minLength: model.notchSize.width + 16)
-                TabPills(tabs: app.rightTabs, selection: model.tab, namespace: pill, select: select)
+                TabBar(tabs: app.rightTabs, selection: model.tab, select: select)
             }
             .frame(height: model.notchSize.height)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 31) // lines the outer icons up with the content below
 
             tabContent
+                // Stats has tiles, which carry their own margins; everything else needs room around it.
+                .padding(model.tab == .stats ? EdgeInsets() : EdgeInsets(top: 8, leading: 12, bottom: 10, trailing: 12))
                 .fixedSize(horizontal: false, vertical: true) // natural height, which sizes the island
                 .background { GeometryReader { Color.clear.preference(key: TabHeights.self, value: [model.tab: $0.size.height]) } }
                 .id(model.tab)
@@ -223,54 +223,39 @@ private struct TabHeights: PreferenceKey {
     }
 }
 
-/// Tabs as pills: the selected one shows its label, the rest shrink to icons so seven fit beside the notch.
-private struct TabPills: View {
+/// Tabs are icons only, so nothing shifts sideways when you switch; hovering names them.
+private struct TabBar: View {
     let tabs: [Tool]
     let selection: Tool
-    let namespace: Namespace.ID
     let select: (Tool) -> Void
 
     var body: some View {
-        HStack(spacing: 1) {
+        HStack(spacing: 4) {
             ForEach(tabs) { tab in
-                TabPill(tab: tab, selected: tab == selection, namespace: namespace) { select(tab) }
+                TabButton(tab: tab, selected: tab == selection) { select(tab) }
             }
         }
     }
 }
 
-private struct TabPill: View {
+private struct TabButton: View {
     let tab: Tool
     let selected: Bool
-    let namespace: Namespace.ID
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            Group {
                 if tab == .f1 {
-                    // Ledge's own F1 mark is the tab's icon and its name at once.
-                    F1Mark().frame(width: 26, height: 10)
+                    F1Mark().frame(width: 26, height: 10) // Ledge's own mark
                 } else {
-                    Icon(name: tab.symbol, size: 14)
-                }
-                if selected && tab != .f1 {
-                    Text(tab.shortTitle)
-                        .font(Typeface.label)
-                        .fixedSize()
-                        .transition(.opacity)
+                    Icon(name: tab.symbol, size: 15)
                 }
             }
-            .foregroundStyle(selected || hovering ? Palette.paper : Palette.ash)
-            .padding(.horizontal, selected ? 9 : 5)
-            .frame(minWidth: 24, minHeight: 24)
-            .background {
-                if selected {
-                    Capsule().fill(Palette.rail).matchedGeometryEffect(id: "pill", in: namespace)
-                }
-            }
-            .contentShape(Capsule())
+            .foregroundStyle(selected ? Palette.paper : hovering ? Palette.graphite : Palette.ash)
+            .frame(minWidth: 25, minHeight: 24)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .onHover { hovering = $0 }

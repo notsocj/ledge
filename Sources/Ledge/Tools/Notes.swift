@@ -44,16 +44,12 @@ struct NotesView: View {
             .scrollContentBackground(.hidden)
             .scrollIndicators(.never)
             .frame(height: 112)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 12)
-            .tile()
+            .padding(.horizontal, -5) // the editor insets its own text by 5
             .overlay(alignment: .topLeading) {
                 if notes.text.isEmpty {
                     Text("Jot something down")
                         .font(.system(size: 13, design: .rounded))
                         .foregroundStyle(Palette.ash)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 12)
                         .allowsHitTesting(false)
                 }
             }
