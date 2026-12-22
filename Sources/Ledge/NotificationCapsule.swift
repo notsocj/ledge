@@ -198,6 +198,9 @@ struct NotificationCapsule: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
 
+            if case .song(_, _, _, let accent) = banner {
+                Icon(name: "soundwave-bold", size: 20).foregroundStyle(Color(nsColor: accent))
+            }
             if !content.status.isEmpty {
                 Text(content.status)
                     .font(Typeface.headline.monospacedDigit())
@@ -219,6 +222,18 @@ struct NotificationCapsule: View {
 
     private func badge(_ content: NotificationContent) -> some View {
         ZStack {
+            if case .song(_, _, let artwork?, _) = banner {
+                Artwork(image: artwork, size: 40, radius: 12)
+            } else {
+                roundBadge(content)
+            }
+        }
+        .frame(width: 40, height: 40)
+        .accessibilityHidden(true)
+    }
+
+    private func roundBadge(_ content: NotificationContent) -> some View {
+        ZStack {
             Circle().fill(Palette.notificationBadge)
             switch banner {
             case .screenshot(let image):
@@ -233,8 +248,6 @@ struct NotificationCapsule: View {
                 Icon(name: content.symbol, size: 22).foregroundStyle(.black)
             }
         }
-        .frame(width: 40, height: 40)
-        .accessibilityHidden(true)
     }
 }
 
@@ -308,6 +321,8 @@ extension Banner {
         case .screenshot:
             return NotificationContent(title: "Screenshot", detail: "Copied to clipboard", status: "Saved",
                                        symbol: "gallery-linear", tone: .mint)
+        case .song(let title, let artist, _, _):
+            return NotificationContent(title: title, detail: artist, status: "", symbol: "music-note-linear")
         case .message(let symbol, let text):
             return NotificationContent(title: text, detail: "Ledge", status: "", symbol: symbol)
         }

@@ -150,6 +150,10 @@ final class Preferences {
     /// Whether first-run setup has been finished or skipped.
     var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
     var notificationSounds: Bool { didSet { defaults.set(notificationSounds, forKey: "notificationSounds") } }
+    var musicSource: MusicSource { didSet { defaults.set(musicSource.rawValue, forKey: "musicSource"); onMusicSource?(musicSource) } }
+    /// Whether the closed notch briefly names each new song.
+    var songPeek: Bool { didSet { defaults.set(songPeek, forKey: "songPeek") } }
+    @ObservationIgnored var onMusicSource: ((MusicSource) -> Void)?
     @ObservationIgnored var onChange: ((Tool, Bool) -> Void)?
 
     init(defaults: UserDefaults = .standard) {
@@ -159,6 +163,8 @@ final class Preferences {
         onboarded = defaults.bool(forKey: "onboarded")
         notificationSounds = defaults.object(forKey: "notificationSounds") as? Bool ?? true
         f1Enabled = defaults.bool(forKey: "f1Enabled")
+        musicSource = defaults.string(forKey: "musicSource").flatMap(MusicSource.init) ?? .any
+        songPeek = defaults.object(forKey: "songPeek") as? Bool ?? true
         adoptNewTools()
     }
 
@@ -248,6 +254,9 @@ struct SettingsView: View {
             Section("Everywhere") {
                 ForEach(Tool.everywhere) { toggle($0) }
             }
+            if preferences.isOn(.media) {
+                MusicSettings(preferences: preferences)
+            }
             if preferences.isOn(.agentAlerts) {
                 AgentSettings(agents: .shared)
             }
@@ -329,6 +338,29 @@ struct SettingsView: View {
             } icon: {
                 Icon(name: tool.symbol)
             }
+        }
+    }
+}
+
+private struct MusicSettings: View {
+    @Bindable var preferences: Preferences
+
+    var body: some View {
+        Section {
+            Picker("Show music from", selection: $preferences.musicSource) {
+                ForEach(MusicSource.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            if preferences.musicSource == .spotify {
+                LabeledContent("Artwork and controls") {
+                    Button("Automation settings…") { Spotify.openAutomationSettings() }
+                }
+            }
+            Toggle("Show each new song in the notch", isOn: $preferences.songPeek)
+        } header: {
+            Text("Music")
+        } footer: {
+            Text("With Spotify chosen, videos and other apps never replace your song. macOS asks once to let Ledge control Spotify.")
+                .foregroundStyle(.secondary)
         }
     }
 }

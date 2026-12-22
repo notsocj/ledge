@@ -95,31 +95,11 @@ private struct MediaWidget: View {
     /// Alone on Home, the player also has room for progress beside its controls.
     var wide = false
     let openPlayer: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let artworkSize: CGFloat = 88
 
     var body: some View {
         HStack(spacing: 12) {
-            Button(action: openPlayer) {
-                ZStack(alignment: .bottomTrailing) {
-                    Artwork(image: nowPlaying.artwork, size: artworkSize, radius: Radius.inner)
-                        .overlay {
-                            if nowPlaying.artwork == nil {
-                                Icon(name: "music-note-linear", size: 28).foregroundStyle(Palette.ash)
-                            }
-                        }
-                    if let appIcon {
-                        Image(nsImage: appIcon)
-                            .resizable()
-                            .frame(width: 22, height: 22)
-                            .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
-                            .offset(x: 4, y: 4)
-                            .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
-                    }
-                }
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel("Open the player")
+            ArtworkButton(nowPlaying: nowPlaying, size: artworkSize, label: "Open the player", action: openPlayer)
 
             VStack(alignment: .leading, spacing: 0) {
                 // Song and artist only; the album and lyrics are a click away in the Music tab.
@@ -130,7 +110,7 @@ private struct MediaWidget: View {
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .help(nowPlaying.hasTrack ? nowPlaying.title : "Nothing playing")
-                    Text(nowPlaying.hasTrack ? nowPlaying.artist : "Play music in any app")
+                    Text(nowPlaying.hasTrack ? nowPlaying.artist : nowPlaying.source.emptyHint)
                         .font(Typeface.row)
                         .foregroundStyle(Palette.graphite)
                         .lineLimit(1)
@@ -167,13 +147,6 @@ private struct MediaWidget: View {
         .artTile(nowPlaying.hasTrack ? Color(nsColor: nowPlaying.accent) : nil)
         .animation(Motion.easeOut(0.25), value: nowPlaying.appBundleID)
     }
-
-    /// The playing app's own icon, badged onto the artwork so you can tell Spotify from Music at a glance.
-    private var appIcon: NSImage? {
-        nowPlaying.appBundleID
-            .flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
-            .map { NSWorkspace.shared.icon(forFile: $0.path) }
-    }
 }
 
 // MARK: Calendar
@@ -186,7 +159,7 @@ private struct WeekWidget: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Text(selected.formatted(.dateTime.weekday(.wide))).foregroundStyle(Palette.paper)
+                Text(selected.formatted(.dateTime.weekday(.wide)) + ",").foregroundStyle(Palette.paper)
                 Text(selected.formatted(.dateTime.month(.wide).day())).foregroundStyle(Palette.ash)
             }
             .font(Typeface.title)

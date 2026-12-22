@@ -51,6 +51,8 @@
 	<true/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Ledge shows today's events and Join buttons for your meetings in the notch.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Ledge shows the song playing in Spotify and lets you pause and skip it from the notch.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Ledge shows your headphones' battery in the notch when they connect.</string>
 </dict>

@@ -106,6 +106,7 @@ enum Snapshots {
             ("agent-waiting", .agent(name: "Claude", waiting: true, project: "ledge")),
             ("agent-done", .agent(name: "Codex", waiting: false, project: "website")),
             ("meeting", .meeting(title: "Design review", startsAt: .now.addingTimeInterval(110))),
+            ("song", .song(title: "Afterglow", artist: "Northbound", artwork: app.nowPlaying.artwork, accent: app.nowPlaying.accent)),
             ("volume", .level(symbol: "volume-loud-bold", value: 0.6)),
             ("battery", .battery(percent: 54, charging: true)),
             ("color", .color(hex: "#FF8000")),

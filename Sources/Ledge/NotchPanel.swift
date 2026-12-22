@@ -20,6 +20,7 @@ enum Banner: Equatable {
     case meeting(title: String, startsAt: Date)
     case mic(muted: Bool)
     case agent(name: String, waiting: Bool, project: String)
+    case song(title: String, artist: String, artwork: NSImage?, accent: NSColor)
 }
 
 @Observable @MainActor
@@ -199,6 +200,16 @@ final class NotchController {
         microphone.onChange = { [weak self] in self?.showBanner(.mic(muted: $0)) }
         meetingAlerts.onBanner = { [weak self] in self?.showBanner($0, seconds: 8) }
         audioOutputs.onSwitch = { [weak self] in self?.showBanner(.message(symbol: "speaker-minimalistic-linear", text: $0), seconds: 2.5) }
+        nowPlaying.use(Snapshots.folder == nil && preferences.isOn(.media) ? preferences.musicSource : .any)
+        preferences.onMusicSource = { [weak self] source in
+            guard let self, preferences.isOn(.media) else { return }
+            nowPlaying.use(source)
+        }
+        nowPlaying.onNewSong = { [weak self] in
+            // With the island open you can already see it, and it shouldn't pop up after you close it.
+            guard let self, preferences.songPeek, !model.expanded, Snapshots.folder == nil else { return }
+            showBanner(.song(title: nowPlaying.title, artist: nowPlaying.artist, artwork: nowPlaying.artwork, accent: nowPlaying.accent), seconds: 2.5)
+        }
         preferences.onChange = { [weak self] tool, on in self?.apply(tool, on: on) }
         for tool in Tool.allCases { apply(tool, on: preferences.isOn(tool)) }
         if let folder = Snapshots.folder {
@@ -305,7 +316,7 @@ final class NotchController {
         switch tool {
         case .f1:
             if on, Snapshots.folder == nil { f1.start() } else { f1.stop() }
-        case .media: if on, Snapshots.folder == nil { nowPlaying.start() } // keeps streaming until relaunch once on; it's cheap. Snapshots use demo music.
+        case .media: if on, Snapshots.folder == nil { nowPlaying.use(preferences.musicSource); nowPlaying.start() } // keeps streaming until relaunch once on; it's cheap. Snapshots use demo music.
         case .clipboard: on ? clipboard.start() : clipboard.stop()
         case .keepAwake: if !on { keepAwake.off() }
         case .volumeHUD: on ? mediaKeys.start() : mediaKeys.stop()

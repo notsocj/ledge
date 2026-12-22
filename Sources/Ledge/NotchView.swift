@@ -22,6 +22,13 @@ struct NotchView: View {
         }
         .animation(reduceMotion || model.banner != nil ? nil : Motion.open, value: closedContent)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .task(id: model.expanded) {
+            // Lyrics and progress follow a seek made in Spotify; nothing is asked while the island is closed.
+            while model.expanded, nowPlaying.source == .spotify, !Task.isCancelled {
+                nowPlaying.refreshSpotify()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
         .task(id: nowPlaying.trackKey) {
             lyrics = nil
             guard nowPlaying.hasTrack else { return }

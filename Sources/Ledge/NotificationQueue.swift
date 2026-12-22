@@ -173,6 +173,8 @@ extension Banner {
         case .message(let symbol, _):
             let timer = ["stopwatch-bold", "leaf-linear", "brain-linear"].contains(symbol)
             return QueuePolicy(key: timer ? "timer" : "message:\(symbol)", priority: timer ? 30 : 10, latestDelivery: nil)
+        case .song:
+            return QueuePolicy(key: "song", priority: 5, latestDelivery: nil) // anything else matters more
         case .level(let symbol, _):
             return QueuePolicy(key: "level:\(symbol)", priority: 100, latestDelivery: nil)
         case .mic:
@@ -195,6 +197,7 @@ extension Banner {
         case .mic: return .micMute
         case .screenshot: return .screenshot
         case .color: return .colorPicker
+        case .song: return .media
         case .message(let symbol, _):
             if ["stopwatch-bold", "leaf-linear", "brain-linear"].contains(symbol) { return .timer }
             return symbol == "speaker-minimalistic-linear" ? .audioOutput : nil

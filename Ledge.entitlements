@@ -5,5 +5,8 @@
 	<!-- The hardened runtime blocks calendar access unless the app declares it (the week on Home, meeting alerts). -->
 	<key>com.apple.security.personal-information.calendars</key>
 	<true/>
+	<!-- Reading and controlling the Spotify app, once you choose it as the music source. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
 </dict>
 </plist>

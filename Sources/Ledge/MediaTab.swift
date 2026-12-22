@@ -7,7 +7,7 @@ struct MediaTab: View {
     var body: some View {
         if nowPlaying.hasTrack {
             HStack(spacing: 16) {
-                Artwork(image: nowPlaying.artwork, size: 116, radius: Radius.inner)
+                ArtworkButton(nowPlaying: nowPlaying, size: 116, label: "Open \(nowPlaying.appName ?? "the player")") { nowPlaying.openApp() }
                 VStack(alignment: .leading, spacing: 8) {
                     header
                     TimelineView(.periodic(from: .now, by: 0.25)) { context in
@@ -23,7 +23,7 @@ struct MediaTab: View {
             .padding(10)
             .artTile(Color(nsColor: nowPlaying.accent))
         } else {
-            EmptyTab(symbol: "music-note-linear", title: "Nothing playing", hint: "Play music in any app and it shows up here.")
+            EmptyTab(symbol: "music-note-linear", title: "Nothing playing", hint: "\(nowPlaying.source.emptyHint) and it shows up here.")
         }
     }
 
@@ -49,6 +49,39 @@ struct MediaTab: View {
                 IconButton(symbol: "skip-next-bold", label: "Next track", size: 12, box: 28) { nowPlaying.send(.next) }
             }
         }
+    }
+}
+
+/// The cover, with the playing app's own icon on it so you can tell Spotify from Music at a glance.
+struct ArtworkButton: View {
+    let nowPlaying: NowPlaying
+    let size: CGFloat
+    let label: String
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .bottomTrailing) {
+                Artwork(image: nowPlaying.artwork, size: size, radius: Radius.inner)
+                    .overlay {
+                        if nowPlaying.artwork == nil {
+                            Icon(name: "music-note-linear", size: 28).foregroundStyle(Palette.ash)
+                        }
+                    }
+                if let appIcon = nowPlaying.appIcon {
+                    Image(nsImage: appIcon)
+                        .resizable()
+                        .frame(width: 22, height: 22)
+                        .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
+                        .offset(x: 4, y: 4)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
+                }
+            }
+        }
+        .buttonStyle(PressStyle())
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
 
