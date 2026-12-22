@@ -133,6 +133,7 @@ private struct MediaWidget: View {
     let glows: Bool
     @State var hovering: Bool
     let openPlayer: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 12) {
@@ -143,22 +144,25 @@ private struct MediaWidget: View {
                     .font(Typeface.title)
                     .foregroundStyle(Palette.paper)
                     .help(nowPlaying.hasTrack ? nowPlaying.title : "Nothing playing")
-                // Pointing at the song swaps the artist for the controls, in the same space so nothing moves.
+                // Pointing at the song melts the artist into the controls: the name blurs away as the buttons
+                // spread out of where it started, and they fold back into it when the pointer leaves.
                 let controls = hovering && nowPlaying.hasTrack
                 ZStack(alignment: .leading) {
                     Text(nowPlaying.hasTrack ? nowPlaying.artist : nowPlaying.source.emptyHint)
                         .font(Typeface.row)
                         .foregroundStyle(Palette.graphite)
-                        .opacity(controls ? 0 : 1)
+                        .modifier(Melt(shown: !controls, moves: !reduceMotion))
                     if nowPlaying.hasTrack {
                         HStack(spacing: 4) {
                             IconButton(symbol: "skip-previous-bold", label: "Previous track", size: 11, box: 26) { nowPlaying.send(.previous) }
+                                .modifier(Melt(shown: controls, moves: !reduceMotion))
                             IconButton(symbol: playSymbol, label: playLabel, size: 14, box: 26) { nowPlaying.send(.togglePlayPause) }
+                                .modifier(Melt(shown: controls, moves: !reduceMotion, order: 1))
                             IconButton(symbol: "skip-next-bold", label: "Next track", size: 11, box: 26) { nowPlaying.send(.next) }
+                                .modifier(Melt(shown: controls, moves: !reduceMotion, order: 2))
                         }
                         .fixedSize()
                         .padding(.leading, -6) // the first icon lines up with the text, not its hover circle
-                        .opacity(controls ? 1 : 0)
                         .allowsHitTesting(controls)
                     }
                 }
@@ -170,7 +174,6 @@ private struct MediaWidget: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .animation(Motion.easeOut(0.15), value: hovering)
         // The controls are hidden until you point, which VoiceOver can't do.
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: playLabel) { nowPlaying.send(.togglePlayPause) }
@@ -180,6 +183,27 @@ private struct MediaWidget: View {
 
     private var playSymbol: String { nowPlaying.isPlaying ? "pause-bold" : "play-bold" }
     private var playLabel: String { nowPlaying.isPlaying ? "Pause" : "Play" }
+}
+
+/// One side of a morph. Hidden, it's a small blur gathered at the leading edge; shown, it's sharp and in
+/// its place. The blur hides the moment both sides overlap, so they read as one thing changing shape.
+/// A spring, so a pointer leaving halfway turns it around from wherever it is.
+private struct Melt: ViewModifier {
+    let shown: Bool
+    /// Off under Reduce Motion, which leaves a plain fade.
+    let moves: Bool
+    /// Place in the row: later pieces travel further and start a moment later.
+    var order = 0
+
+    func body(content: Content) -> some View {
+        let gathered = !shown && moves
+        content
+            .scaleEffect(gathered ? 0.6 : 1, anchor: .leading)
+            .blur(radius: gathered ? 5 : 0)
+            .offset(x: gathered ? CGFloat(order) * -30 : 0) // 30: a 26pt button and its gap
+            .opacity(shown ? 1 : 0)
+            .animation(moves ? .spring(duration: 0.35, bounce: 0.2).delay(shown ? Double(order) * 0.03 : 0) : Motion.easeOut(0.15), value: shown)
+    }
 }
 
 // MARK: Tiles
