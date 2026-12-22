@@ -34,7 +34,7 @@ import CoreGraphics
     let resting = NotificationGeometry(notchSize: notch, restingSize: wings, progress: 0)
     let notifying = NotificationGeometry(notchSize: notch, restingSize: wings, progress: 1)
     #expect(resting.size == wings)
-    #expect(notifying.size == CGSize(width: 364, height: 96))
+    #expect(notifying.size == CGSize(width: 336, height: 96))
     #expect(NotificationGeometry.bend(at: 0) == 0)
     #expect(NotificationGeometry.bend(at: 1) == 0)
     #expect(NotificationGeometry.bend(at: 0.5) > 0)

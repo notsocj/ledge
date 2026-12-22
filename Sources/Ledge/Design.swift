@@ -82,34 +82,31 @@ extension View {
     func rollingDigits<Value: Equatable>(_ value: Value) -> some View { modifier(RollingDigits(value: value)) }
 }
 
-/// The hardware notch's silhouette: straight sides, rounded bottom corners, and concave top corners
-/// that flare out into the screen edge. Both radii animate, so the island morphs instead of resizing.
+/// The hardware notch's silhouette: straight sides running square into the screen edge, and rounded
+/// bottom corners. The radius animates, so the island morphs instead of resizing.
 struct NotchShape: Shape {
-    var topRadius: CGFloat
     var bottomRadius: CGFloat
     var bend: CGFloat = 0
 
-    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
-        get { AnimatablePair(AnimatablePair(topRadius, bottomRadius), bend) }
-        set { (topRadius, bottomRadius, bend) = (newValue.first.first, newValue.first.second, newValue.second) }
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(bottomRadius, bend) }
+        set { (bottomRadius, bend) = (newValue.first, newValue.second) }
     }
 
     func path(in rect: CGRect) -> Path {
-        let t = topRadius, b = bottomRadius
+        let b = bottomRadius
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + t, y: rect.minY + t), control: CGPoint(x: rect.minX + t, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.minX + t, y: rect.maxY - b))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - b))
         let c = b * 0.4 // near-circular handles, so the corner runs parallel to the tiles inside it
-        path.addCurve(to: CGPoint(x: rect.minX + t + b, y: rect.maxY),
-                      control1: CGPoint(x: rect.minX + t, y: rect.maxY - c), control2: CGPoint(x: rect.minX + t + c, y: rect.maxY))
-        path.addCurve(to: CGPoint(x: rect.maxX - t - b, y: rect.maxY),
+        path.addCurve(to: CGPoint(x: rect.minX + b, y: rect.maxY),
+                      control1: CGPoint(x: rect.minX, y: rect.maxY - c), control2: CGPoint(x: rect.minX + c, y: rect.maxY))
+        path.addCurve(to: CGPoint(x: rect.maxX - b, y: rect.maxY),
                       control1: CGPoint(x: rect.midX - b, y: rect.maxY + bend),
                       control2: CGPoint(x: rect.midX + b, y: rect.maxY + bend))
-        path.addCurve(to: CGPoint(x: rect.maxX - t, y: rect.maxY - b),
-                      control1: CGPoint(x: rect.maxX - t - c, y: rect.maxY), control2: CGPoint(x: rect.maxX - t, y: rect.maxY - c))
-        path.addLine(to: CGPoint(x: rect.maxX - t, y: rect.minY + t))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.maxX - t, y: rect.minY))
+        path.addCurve(to: CGPoint(x: rect.maxX, y: rect.maxY - b),
+                      control1: CGPoint(x: rect.maxX - c, y: rect.maxY), control2: CGPoint(x: rect.maxX, y: rect.maxY - c))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         path.closeSubpath()
         return path
     }

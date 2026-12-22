@@ -25,7 +25,7 @@ enum Banner: Equatable {
 
 @Observable @MainActor
 final class NotchModel {
-    static let width: CGFloat = 560
+    static let width: CGFloat = 532
     static let maxHeight: CGFloat = 330
     /// Space above and below a tab's content inside the open island.
     static let contentInsets = (top: CGFloat(8), bottom: CGFloat(10))

@@ -57,15 +57,15 @@ struct NotchView: View {
     private var shapeSize: CGSize {
         let closed = closedContent
         var wing: CGFloat = switch closed.content {
-        case .drop: 104
-        case .micMuted: 64
-        case .live([.agent]): 88
-        case .live([.media]): 44
-        case .live(let live): live.count == 2 && live.contains(.meeting) ? 76 : 64
+        case .drop: 98
+        case .micMuted: 58
+        case .live([.agent]): 82
+        case .live([.media]): 38
+        case .live(let live): live.count == 2 && live.contains(.meeting) ? 70 : 58
         case .f1: F1CompactView.wingWidth(for: app.f1)
         case .nothing: 0
         }
-        if closed.dot != nil { wing += wing == 0 ? 28 : 13 }
+        if closed.dot != nil { wing += wing == 0 ? 22 : 13 }
         return CGSize(width: model.notchSize.width + wing * 2, height: model.notchSize.height)
     }
 
@@ -170,12 +170,12 @@ struct NotchView: View {
             VStack(spacing: 0) {
                 OnboardingStrip(step: flow.step)
                     .frame(height: model.notchSize.height)
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, 8)
                 OnboardingView(app: app, flow: flow)
                     .fixedSize(horizontal: false, vertical: true)
                     .background { GeometryReader { Color.clear.preference(key: PageHeight.self, value: $0.size.height) } }
                     .padding(.top, NotchModel.contentInsets.top)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 10)
                     .padding(.bottom, NotchModel.contentInsets.bottom)
             }
             .frame(width: NotchModel.width, height: model.expandedSize.height, alignment: .top)
@@ -194,7 +194,7 @@ struct NotchView: View {
                 TabBar(tabs: app.rightTabs, selection: model.tab, select: select)
             }
             .frame(height: model.notchSize.height)
-            .padding(.horizontal, 31) // lines the outer icons up with the content below
+            .padding(.horizontal, 17) // lines the outer icons up with the content below
 
             tabContent
                 // Stats has tiles, which carry their own margins; everything else needs room around it.
@@ -206,7 +206,7 @@ struct NotchView: View {
                     insertion: .opacity.combined(with: .offset(x: tabDirection * 10)), // from the side it was picked on
                     removal: .opacity.animation(Motion.easeOut(0.1))))
                 .padding(.top, NotchModel.contentInsets.top)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 10)
                 .padding(.bottom, NotchModel.contentInsets.bottom)
                 .frame(maxWidth: .infinity, alignment: .top)
         }
@@ -353,7 +353,7 @@ struct Wings<Leading: View, Trailing: View>: View {
         .font(Typeface.wing)
         .foregroundStyle(Palette.paper)
         .lineLimit(1)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 8)
         .frame(height: height)
     }
 }

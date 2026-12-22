@@ -80,7 +80,7 @@ struct NotificationGeometry {
     var progress: CGFloat
 
     var notificationSize: CGSize {
-        CGSize(width: max(NotificationCapsule.width, notchSize.width + 28),
+        CGSize(width: max(NotificationCapsule.width, notchSize.width),
                height: notchSize.height + NotificationCapsule.height)
     }
 
@@ -127,7 +127,7 @@ private struct NotificationIslandPresentation<Content: View>: View, Animatable {
     var body: some View {
         let phase = min(1.08, max(0, progress))
         let corner = min(1, max(0, cornerProgress))
-        let surface = NotchShape(topRadius: 6 + 8 * corner, bottomRadius: 12 + (Radius.island - 12) * corner,
+        let surface = NotchShape(bottomRadius: 12 + (Radius.island - 12) * corner,
                                  bend: expanded || !moves ? 0 : NotificationGeometry.bend(at: phase))
         let reveal = moves ? NotificationGeometry.contentReveal(at: phase) : 1
         ZStack(alignment: .top) {
@@ -156,7 +156,7 @@ private struct NotificationIslandPresentation<Content: View>: View, Animatable {
 
 /// Readable notification content only. Its parent is the one shared notch surface.
 struct NotificationCapsule: View {
-    static let width: CGFloat = 364
+    static let width: CGFloat = 336
     static let height: CGFloat = 64
     static let shadowSpace: CGFloat = 24
 
@@ -213,8 +213,8 @@ struct NotificationCapsule: View {
                     .layoutPriority(1)
             }
         }
-        .padding(.leading, 24)
-        .padding(.trailing, 26)
+        .padding(.leading, 10)
+        .padding(.trailing, 12)
         .frame(width: Self.width, height: Self.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(content.accessibilityLabel)

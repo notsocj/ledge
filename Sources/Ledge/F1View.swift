@@ -200,8 +200,8 @@ struct F1CompactView: View {
         let font = companion.isResultsPending ? NSFont.systemFont(ofSize: 10.5, weight: .medium)
             : NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .bold)
         let labelWidth = (companion.countdown as NSString).size(withAttributes: [.font: font]).width
-        // Fourteen points of outer padding plus eight clear of the camera, including offseason dates.
-        return max(64, ceil(labelWidth) + 22)
+        // Eight points of outer padding plus eight clear of the camera, including offseason dates.
+        return max(58, ceil(labelWidth) + 16)
     }
 
     var body: some View {

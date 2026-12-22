@@ -175,7 +175,7 @@ private struct PreviewSheet: View {
                         .font(.system(size: 14, design: .rounded))
                         .foregroundStyle(.black.opacity(0.55))
                 }
-                LazyVGrid(columns: [GridItem(.fixed(364), spacing: 44), GridItem(.fixed(364))], spacing: 28) {
+                LazyVGrid(columns: [GridItem(.fixed(NotificationCapsule.width), spacing: 44), GridItem(.fixed(NotificationCapsule.width))], spacing: 28) {
                     ForEach(banners.indices, id: \.self) { index in
                         NotificationIsland(banner: banners[index],
                                            notchSize: CGSize(width: 185, height: 32),
@@ -183,7 +183,7 @@ private struct PreviewSheet: View {
                                            expandedSize: nil, forceReducedMotion: true) {
                             EmptyView()
                         }
-                        .frame(width: 364, height: 96, alignment: .top)
+                        .frame(width: NotificationCapsule.width, height: 96, alignment: .top)
                     }
                 }
                 .frame(width: 772)
