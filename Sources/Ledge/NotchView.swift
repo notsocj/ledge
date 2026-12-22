@@ -191,7 +191,10 @@ struct NotchView: View {
             HStack(spacing: 0) {
                 TabBar(tabs: app.leftTabs, selection: model.tab, select: select)
                 Spacer(minLength: model.notchSize.width + 16)
-                TabBar(tabs: app.rightTabs, selection: model.tab, select: select)
+                HStack(spacing: 4) {
+                    TabBar(tabs: app.rightTabs, selection: model.tab, select: select)
+                    if app.preferences.isOn(.keepAwake) { AwakeToggle(keepAwake: app.keepAwake) }
+                }
             }
             .frame(height: model.notchSize.height)
             .padding(.horizontal, 17) // lines the outer icons up with the content below
@@ -299,6 +302,31 @@ private struct TabButton: View {
         .help(tab.title)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The one switch among the tabs: a filled white eye while your Mac is kept awake.
+private struct AwakeToggle: View {
+    let keepAwake: KeepAwake
+    @State private var hovering = false
+
+    var body: some View {
+        let on = keepAwake.isOn
+        Button { keepAwake.toggle() } label: {
+            Icon(name: on ? "eye-bold" : "eye-linear", size: 15)
+                .id(on)
+                .transition(.blurReplace)
+                .foregroundStyle(on ? Palette.paper : hovering ? Palette.graphite : Palette.ash)
+                .frame(minWidth: 25, minHeight: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .onHover { hovering = $0 }
+        .animation(Motion.ease(0.15), value: hovering)
+        .animation(Motion.easeOut(0.2), value: on)
+        .help(on ? "Keeping your Mac awake. Click to let it sleep." : "Keep your Mac awake")
+        .accessibilityLabel("Keep Mac awake")
+        .accessibilityAddTraits(on ? [.isToggle, .isSelected] : .isToggle)
     }
 }
 

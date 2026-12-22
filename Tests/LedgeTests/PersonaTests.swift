@@ -40,7 +40,7 @@ import Testing
 
 /// Home stays bare until something needs saying.
 @Test func homeNoticesOnlyWhenTheyMatter() {
-    #expect(HomeNotice.current(timer: false, awake: false, codex: 89, battery: 21, onPower: false).isEmpty)
-    #expect(HomeNotice.current(timer: false, awake: false, codex: nil, battery: 5, onPower: true).isEmpty) // charging
-    #expect(HomeNotice.current(timer: true, awake: true, codex: 90, battery: 20, onPower: false) == [.timer, .awake, .codex, .battery])
+    #expect(HomeNotice.current(timer: false, codex: 89, battery: 21, onPower: false).isEmpty)
+    #expect(HomeNotice.current(timer: false, codex: nil, battery: 5, onPower: true).isEmpty) // charging
+    #expect(HomeNotice.current(timer: true, codex: 90, battery: 20, onPower: false) == [.timer, .codex, .battery])
 }

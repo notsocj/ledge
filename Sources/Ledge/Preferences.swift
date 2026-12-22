@@ -109,7 +109,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .timer: "Countdown timers that tick in the notch."
         case .notes: "A scratchpad that saves as you type."
         case .stats: "CPU, memory, network, battery, and Claude and Codex usage limits."
-        case .keepAwake: "Stops your Mac from sleeping, from Ledge's menu bar icon. Home reminds you while it's on."
+        case .keepAwake: "Stops your Mac from sleeping, from the eye at the top right of the island, or Ledge's menu bar icon."
         case .screenshot: "⌃⌥S, or Ledge's menu bar icon. Saved to Pictures, copied, and put on the shelf."
         case .volumeHUD: "Shows volume and brightness changes in the notch. Needs Accessibility."
         case .alerts: "Battery when you plug in or run low, and headphone battery when they connect."

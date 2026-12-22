@@ -430,12 +430,11 @@ private struct LinkStyle: ButtonStyle {
 
 /// The few things worth a line on Home, and only while they're true. Everything else has its own tab.
 enum HomeNotice: Equatable {
-    case timer, awake, codex, battery
+    case timer, codex, battery
 
-    static func current(timer: Bool, awake: Bool, codex: Double?, battery: Int?, onPower: Bool) -> [HomeNotice] {
+    static func current(timer: Bool, codex: Double?, battery: Int?, onPower: Bool) -> [HomeNotice] {
         var notices: [HomeNotice] = []
         if timer { notices.append(.timer) }
-        if awake { notices.append(.awake) }
         if let codex, codex >= 90 { notices.append(.codex) }
         if let battery, battery <= 20, !onPower { notices.append(.battery) }
         return notices
@@ -444,7 +443,7 @@ enum HomeNotice: Equatable {
     @MainActor static func current(_ app: NotchController) -> [HomeNotice] {
         var codex: Double?
         if app.preferences.isOn(.stats), app.usage.showsCodex, case .limit(let limit) = app.usage.codex { codex = limit.percent }
-        return current(timer: app.preferences.isOn(.timer) && app.countdown.isActive, awake: app.keepAwake.isOn, codex: codex,
+        return current(timer: app.preferences.isOn(.timer) && app.countdown.isActive, codex: codex,
                        battery: app.stats.battery?.percent, onPower: app.stats.battery?.onPower ?? true)
     }
 }
@@ -462,9 +461,6 @@ private struct NoticeRow: View {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Notice(symbol: "stopwatch-linear", text: Countdown.format(app.countdown.remaining(at: context.date)), tint: Palette.warning) { open(.timer) }
                     }
-                case .awake:
-                    Notice(symbol: "eye-bold", text: "Staying awake", tint: Palette.graphite) { app.keepAwake.off() }
-                        .help("Your Mac won't sleep. Click to let it.")
                 case .codex:
                     if case .limit(let limit) = app.usage.codex {
                         Notice(symbol: "codex-logo", text: "Codex \(Int(limit.percent.rounded()))%", tint: Palette.warning) { open(.stats) }
