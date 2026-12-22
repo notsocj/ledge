@@ -6,16 +6,22 @@ struct MediaTab: View {
 
     var body: some View {
         if nowPlaying.hasTrack {
-            VStack(alignment: .leading, spacing: 10) {
-                header
-                TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                    let time = nowPlaying.position(at: context.date)
-                    VStack(alignment: .leading, spacing: 8) {
-                        LyricsView(lines: lyrics, time: time)
-                        ProgressRow(time: time, duration: nowPlaying.duration, accent: Color(nsColor: nowPlaying.accent))
+            HStack(spacing: 16) {
+                Artwork(image: nowPlaying.artwork, size: 116, radius: Radius.inner)
+                VStack(alignment: .leading, spacing: 8) {
+                    header
+                    TimelineView(.periodic(from: .now, by: 0.25)) { context in
+                        let time = nowPlaying.position(at: context.date)
+                        VStack(alignment: .leading, spacing: 8) {
+                            LyricsView(lines: lyrics, time: time)
+                            ProgressRow(time: time, duration: nowPlaying.duration, accent: Color(nsColor: nowPlaying.accent))
+                        }
                     }
                 }
+                .padding(.trailing, 6)
             }
+            .padding(10)
+            .artTile(Color(nsColor: nowPlaying.accent))
         } else {
             EmptyTab(symbol: "music-note-linear", title: "Nothing playing", hint: "Play music in any app and it shows up here.")
         }
@@ -23,7 +29,6 @@ struct MediaTab: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Artwork(image: nowPlaying.artwork, size: 48, radius: Radius.control + 2)
             VStack(alignment: .leading, spacing: 3) {
                 Text(nowPlaying.title)
                     .font(Typeface.title)
@@ -59,7 +64,7 @@ struct EmptyTab: View {
             Icon(name: symbol, size: 18)
                 .foregroundStyle(Palette.graphite)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(Palette.well))
+                .background(Circle().fill(Palette.rail))
             VStack(spacing: 4) {
                 Text(title)
                     .font(Typeface.title)
@@ -68,11 +73,13 @@ struct EmptyTab: View {
                     .font(Typeface.caption)
                     .foregroundStyle(Palette.ash)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 420)
+                    .frame(maxWidth: 340)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
+        .padding(.vertical, 18)
+        .padding(.horizontal, 16)
+        .tile()
     }
 }
 
@@ -82,7 +89,7 @@ private struct LyricsView: View {
     let lines: [LyricLine]?
     let time: TimeInterval
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let lineHeight: CGFloat = 24
+    private let lineHeight: CGFloat = 23
 
     var body: some View {
         Group {
@@ -135,7 +142,7 @@ struct ProgressRow: View {
                         Capsule().fill(accent).frame(width: geometry.size.width * progress)
                     }
             }
-            .frame(height: 4)
+            .frame(height: 5)
             Text("-" + Self.format(duration - time))
         }
         .font(Typeface.caption.monospacedDigit())

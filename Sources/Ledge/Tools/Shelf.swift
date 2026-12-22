@@ -46,22 +46,21 @@ struct ShelfView: View {
                 EmptyTab(symbol: "inbox-linear", title: dragging ? "Drop to keep it here" : "Drop files here",
                          hint: dragging ? "Let go and it waits on the shelf. Drag it back out whenever you need it."
                                         : "Drag files onto the notch to keep them handy, then drag them out wherever you need them.")
-                    .padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
-                        .fill(Palette.well.opacity(dragging ? 1 : 0))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
                         .strokeBorder(dragging ? Palette.graphite : Palette.rail, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
                     .animation(Motion.ease(0.2), value: dragging)
             } else {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(shelf.files.count == 1 ? "1 file" : "\(shelf.files.count) files")
                             .foregroundStyle(Palette.graphite)
                         Spacer()
                         Button("Clear") { withAnimation(Motion.easeOut(0.2)) { shelf.clear() } }
                             .buttonStyle(SecondaryStyle())
-                            .padding(.trailing, -10)
+                            .padding(.trailing, -2)
                     }
                     .font(Typeface.caption)
+                    .padding(.leading, 8)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
                             if dragging { DropTile().transition(.opacity.combined(with: .scale(scale: 0.95))) }
@@ -71,12 +70,15 @@ struct ShelfView: View {
                             }
                         }
                     }
+                    .clipShape(.rect(cornerRadius: Radius.inner, style: .continuous))
+                    .padding(10)
+                    .tile()
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .background {
-            RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
                 .fill(Palette.well)
                 .strokeBorder(Palette.graphite, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                 .opacity(targeted ? 1 : 0)
@@ -102,7 +104,7 @@ private struct DropTile: View {
         }
         .frame(width: 80)
         .padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        .background(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous)
             .fill(Palette.well)
             .strokeBorder(Palette.graphite, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
     }

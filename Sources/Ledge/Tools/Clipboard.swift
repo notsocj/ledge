@@ -81,15 +81,16 @@ struct ClipboardView: View {
         if history.entries.isEmpty {
             EmptyTab(symbol: "copy-linear", title: "Nothing copied yet", hint: "Text and images you copy show up here. Click one to copy it again.")
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text("Click to copy again").foregroundStyle(Palette.graphite)
                     Spacer()
                     Button("Clear") { withAnimation(Motion.easeOut(0.2)) { history.clear() } }
                         .buttonStyle(SecondaryStyle())
-                        .padding(.trailing, -10)
+                        .padding(.trailing, -2)
                 }
                 .font(Typeface.caption)
+                .padding(.leading, 8)
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 2) {
                         ForEach(history.entries) { entry in
@@ -104,7 +105,10 @@ struct ClipboardView: View {
                         }
                     }
                 }
-                .frame(height: CGFloat(min(history.entries.count, 5)) * 32) // up to five rows, then it scrolls
+                .frame(height: CGFloat(min(history.entries.count, 5)) * 32 - 2) // up to five rows, then it scrolls
+                .clipShape(.rect(cornerRadius: Radius.inner, style: .continuous))
+                .padding(8)
+                .tile()
             }
         }
     }
@@ -136,7 +140,7 @@ private struct ClipRow: View {
             .lineLimit(1)
             .padding(.horizontal, 10)
             .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: Radius.control + 2, style: .continuous).fill(Palette.well).opacity(hovering ? 1 : 0))
+            .background(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous).fill(Palette.well).opacity(hovering ? 1 : 0))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())

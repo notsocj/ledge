@@ -8,13 +8,15 @@ struct F1View: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header
+            header.padding(.horizontal, 8)
 
-            HStack(alignment: .top, spacing: 0) {
-                schedule.frame(maxWidth: .infinity, alignment: .leading)
-                Rectangle().fill(Palette.rail).frame(width: 1).padding(.horizontal, 14).padding(.vertical, 2)
-                podium.frame(width: 164, alignment: .leading)
+            HStack(spacing: 8) {
+                schedule.padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).tile()
+                podium.padding(12)
+                    .frame(width: 188).frame(maxHeight: .infinity, alignment: .topLeading).tile()
             }
+            .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Local times · \(companion.statusText)")
@@ -27,6 +29,7 @@ struct F1View: View {
                     .help("Schedule and published results by Jolpica · CC BY-NC-SA 4.0")
             }
             .font(Typeface.caption)
+            .padding(.horizontal, 8).padding(.bottom, 4)
         }
         .animation(nil, value: companion.now)
     }
@@ -76,7 +79,6 @@ struct F1View: View {
                         sessionRow(session, done: next.map { index < $0 } ?? true, isNext: index == next)
                     }
                 }
-                .padding(.leading, -6)
             } else {
                 Text(companion.isRefreshing ? "Checking the calendar…" : "The next schedule isn’t published yet.")
                     .font(Typeface.body).foregroundStyle(Palette.graphite)

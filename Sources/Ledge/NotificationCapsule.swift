@@ -127,7 +127,7 @@ private struct NotificationIslandPresentation<Content: View>: View, Animatable {
     var body: some View {
         let phase = min(1.08, max(0, progress))
         let corner = min(1, max(0, cornerProgress))
-        let surface = NotchShape(topRadius: 6 + 8 * corner, bottomRadius: 12 + 26 * corner,
+        let surface = NotchShape(topRadius: 6 + 8 * corner, bottomRadius: 12 + (Radius.island - 12) * corner,
                                  bend: expanded || !moves ? 0 : NotificationGeometry.bend(at: phase))
         let reveal = moves ? NotificationGeometry.contentReveal(at: phase) : 1
         ZStack(alignment: .top) {
@@ -185,8 +185,8 @@ struct NotificationCapsule: View {
                         .overlay {
                             Capsule().fill(Palette.paper).scaleEffect(x: level, anchor: .leading)
                         }
-                        .frame(width: 124, height: 3)
-                        .padding(.vertical, 5)
+                        .frame(height: 5)
+                        .padding(.vertical, 4)
                         .accessibilityHidden(true)
                 } else {
                     Text(content.detail)
@@ -204,6 +204,9 @@ struct NotificationCapsule: View {
                     .foregroundStyle(content.tone.color)
                     .lineLimit(1)
                     .fixedSize()
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Capsule().fill(content.tone.color.opacity(0.15)))
                     .layoutPriority(1)
             }
         }

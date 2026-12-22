@@ -77,39 +77,32 @@ struct ColorsView: View {
     @State private var copied: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Button(action: pick) {
-                    HStack(spacing: 6) {
-                        Icon(name: "pipette-linear", size: 13)
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: pick) {
+                HStack(spacing: 12) {
+                    Icon(name: "pipette-linear", size: 17)
+                        .foregroundStyle(Palette.paper)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Palette.rail))
+                    VStack(alignment: .leading, spacing: 2) {
                         Text("Pick a color")
+                            .font(Typeface.title)
+                            .foregroundStyle(Palette.paper)
+                        Text(picker.colors.isEmpty ? "Copies the hex. Colors you pick stay here." : "Copies the hex. Click a swatch to copy it again.")
+                            .font(Typeface.caption)
+                            .foregroundStyle(Palette.graphite)
                     }
-                }
-                .buttonStyle(PrimaryStyle())
-                Text(picker.colors.isEmpty ? "or press ⌃⌥P anywhere" : "Click a swatch to copy it again")
-                    .font(Typeface.caption)
-                    .foregroundStyle(Palette.ash)
-                Spacer(minLength: 0)
-                if !picker.colors.isEmpty {
-                    Button("Clear") { withAnimation(Motion.easeOut(0.2)) { picker.clear() } }
-                        .buttonStyle(SecondaryStyle())
+                    Spacer(minLength: 8)
+                    Text("⌃⌥P")
+                        .font(Typeface.value)
+                        .foregroundStyle(Palette.graphite)
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .background(Capsule().fill(Palette.rail))
                 }
             }
-            if picker.colors.isEmpty {
-                // Empty slots where swatches will land, so the space explains itself.
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        ForEach(0..<6, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: Radius.control + 1, style: .continuous)
-                                .strokeBorder(Palette.rail, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                                .frame(height: 30)
-                        }
-                    }
-                    Text("Colors you pick land here, newest first.")
-                        .font(Typeface.caption)
-                        .foregroundStyle(Palette.ash)
-                }
-            } else {
+            .buttonStyle(CardStyle())
+            if !picker.colors.isEmpty {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 10) {
                     ForEach(picker.colors, id: \.self) { hex in
                         Swatch(hex: hex, copied: copied == hex) {
@@ -122,6 +115,10 @@ struct ColorsView: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.95)))
                     }
                 }
+                .padding(.horizontal, 4)
+                Button("Clear") { withAnimation(Motion.easeOut(0.2)) { picker.clear() } }
+                    .buttonStyle(SecondaryStyle())
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .animation(Motion.easeOut(0.2), value: picker.colors)
@@ -145,10 +142,10 @@ private struct Swatch: View {
     var body: some View {
         Button(action: copy) {
             VStack(spacing: 5) {
-                RoundedRectangle(cornerRadius: Radius.control + 1, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.inner, style: .continuous)
                     .fill(Color(nsColor: ColorPicker.color(hex: hex) ?? .gray))
-                    .frame(height: 30)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.control + 1, style: .continuous).strokeBorder(Palette.rail, lineWidth: 1))
+                    .frame(height: 36)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous).strokeBorder(Palette.rail, lineWidth: 1))
                 Text(copied ? "Copied" : hex)
                     .font(Typeface.caption.monospacedDigit())
                     .foregroundStyle(copied ? Palette.paper : Palette.graphite)

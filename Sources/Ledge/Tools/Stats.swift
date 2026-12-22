@@ -81,21 +81,22 @@ struct StatsView: View {
     let usage: Usage
 
     var body: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 24) {
-                Meter(name: "CPU", fraction: stats.cpu, value: stats.cpu.map { "\(Int(($0 * 100).rounded()))%" } ?? "")
-                Meter(name: "Memory", fraction: stats.memoryUsed / stats.memoryTotal,
-                      value: String(format: "%.1f of %.1f GB", stats.memoryUsed / 1_073_741_824, stats.memoryTotal / 1_073_741_824))
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Meter(name: "CPU", icon: "cpu-linear", fraction: stats.cpu, value: stats.cpu.map { "\(Int(($0 * 100).rounded()))%" } ?? "")
+                Meter(name: "Memory", icon: "server-square-linear", fraction: stats.memoryUsed / stats.memoryTotal,
+                      detail: String(format: "%.1f of %.0f GB", stats.memoryUsed / 1_073_741_824, stats.memoryTotal / 1_073_741_824),
+                      value: "\(Int((stats.memoryUsed / stats.memoryTotal * 100).rounded()))%")
             }
-            HStack(spacing: 24) {
+            HStack(spacing: 8) {
                 if let battery = stats.battery {
-                    Meter(name: "Battery", fraction: Double(battery.percent) / 100, warnsWhenFull: false,
-                          detail: battery.onPower ? "on power" : "", value: "\(battery.percent)%")
+                    Meter(name: "Battery", icon: battery.onPower ? "battery-charge-linear" : "battery-full-linear", fraction: Double(battery.percent) / 100, warnsWhenFull: false,
+                          detail: battery.onPower ? "On power" : "", value: "\(battery.percent)%")
                 }
-                Meter(name: "Network", fraction: nil, showsBar: false, detail: "↓ \(Self.rate(stats.download))", value: "↑ \(Self.rate(stats.upload))")
+                Meter(name: "Network", icon: "earth-linear", fraction: nil, detail: "↑ \(Self.rate(stats.upload))", value: "↓ \(Self.rate(stats.download))")
             }
             if usage.showsAny {
-                HStack(spacing: 24) {
+                HStack(spacing: 8) {
                     if usage.showsClaude { Meter(name: "Claude", icon: "claude-logo", reading: usage.claude) }
                     if usage.showsCodex { Meter(name: "Codex", icon: "codex-logo", reading: usage.codex) }
                 }
@@ -108,10 +109,6 @@ struct StatsView: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
-    }
-
-    private static func gigabytes(_ bytes: Double) -> String {
-        String(format: "%.1f GB", bytes / 1_073_741_824)
     }
 
     static func rate(_ bytesPerSecond: Double) -> String {
@@ -127,49 +124,49 @@ struct StatsView: View {
     }()
 }
 
-/// A labeled level: name, optional detail, value, and a thin bar that turns orange near full.
+/// One reading on its own tile: a ring around its icon shows the level and turns orange near full.
 struct Meter: View {
     let name: String
+    var icon: String?
+    /// Nil for readings with no ceiling, like network speed: the ring stays empty.
     var fraction: Double?
-    /// Off for readings with no ceiling, like network speed, where an empty bar would say nothing.
-    var showsBar = true
     var warnsWhenFull = true
     var detail = ""
     var value = ""
     var note: String?
-    var icon: String?
 
     var body: some View {
         let level = min(1, max(0, fraction ?? 0))
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                if let icon { Icon(name: icon, size: 12) }
-                Text(name).foregroundStyle(Palette.graphite)
-                Spacer(minLength: 4)
-                if let note {
-                    Text(note).foregroundStyle(Palette.ash)
-                } else {
-                    if !detail.isEmpty { Text(detail).foregroundStyle(Palette.ash) }
-                    Text(value).fontWeight(.bold).foregroundStyle(Palette.paper)
+        let warns = warnsWhenFull && level >= 0.9
+        HStack(spacing: 10) {
+            ZStack {
+                Circle().stroke(Palette.rail, lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: level)
+                    .stroke(warns ? Palette.warning : Palette.paper, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90)) // from the top, clockwise
+                    .opacity(level > 0 ? 1 : 0)
+                if let icon { Icon(name: icon, size: 14).foregroundStyle(Palette.graphite) }
+            }
+            .frame(width: 30, height: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).font(Typeface.headline).foregroundStyle(Palette.paper)
+                if let line = note ?? (detail.isEmpty ? nil : detail) {
+                    Text(line).font(Typeface.caption.monospacedDigit()).foregroundStyle(Palette.graphite)
                 }
             }
-            .font(Typeface.body)
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-            .frame(height: 13)
-            Capsule()
-                .fill(Palette.rail)
-                .overlay(alignment: .leading) {
-                    GeometryReader { geometry in
-                        Capsule()
-                            .fill(warnsWhenFull && level >= 0.9 ? Palette.warning : Palette.paper)
-                            .frame(width: geometry.size.width * level)
-                    }
-                }
-                .frame(height: 4)
-                .opacity(showsBar ? (fraction == nil ? 0.5 : 1) : 0)
+            Spacer(minLength: 4)
+            Text(value)
+                .font(Typeface.heading.monospacedDigit())
+                .foregroundStyle(warns ? Palette.warning : Palette.paper)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+        .padding(.leading, 12)
+        .padding(.trailing, 16)
         .frame(maxWidth: .infinity)
+        .frame(height: 52)
+        .tile(radius: 20)
         .animation(Motion.easeOut(0.25), value: level)
         .accessibilityElement(children: .combine)
     }
@@ -180,13 +177,13 @@ extension Meter {
     init(name: String, icon: String? = nil, reading: UsageReading) {
         switch reading {
         case .loading:
-            self.init(name: name, fraction: nil, icon: icon)
+            self.init(name: name, icon: icon, fraction: nil)
         case .unavailable(let note):
-            self.init(name: name, fraction: nil, note: note, icon: icon)
+            self.init(name: name, icon: icon, fraction: nil, note: note)
         case .limit(let limit):
-            self.init(name: name, fraction: limit.percent / 100,
-                      detail: limit.resetsAt.map { "resets in " + Self.until($0) } ?? "",
-                      value: "\(Int(limit.percent.rounded()))%", icon: icon)
+            self.init(name: name, icon: icon, fraction: limit.percent / 100,
+                      detail: limit.resetsAt.map { "Resets in " + Self.until($0) } ?? "",
+                      value: "\(Int(limit.percent.rounded()))%")
         }
     }
 

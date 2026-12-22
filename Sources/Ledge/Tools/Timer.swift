@@ -112,40 +112,40 @@ struct TimerView: View {
 
     var body: some View {
         if countdown.isActive {
-            HStack(spacing: 20) {
-                TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                    let remaining = countdown.remaining(at: context.date)
-                    VStack(alignment: .leading, spacing: 6) {
+            // The tile drains as time runs out, so it reads from across the desk.
+            TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                let remaining = countdown.remaining(at: context.date)
+                let tint: Color = countdown.focus?.onBreak == true ? .green : .orange
+                HStack(spacing: 20) {
+                    VStack(alignment: .leading, spacing: 0) {
                         if let focus = countdown.focus {
                             Text(focus.onBreak ? "Break" : "Focus session \(focus.completed + 1)")
                                 .font(Typeface.label)
-                                .foregroundStyle(focus.onBreak ? .green : .orange)
+                                .foregroundStyle(tint)
                         }
                         Text(Countdown.format(remaining))
                             .font(Typeface.display)
                             .tracking(-1) // large digits read better slightly tighter
                             .foregroundStyle(countdown.isRunning ? Palette.paper : Palette.graphite)
                             .rollingDigits(Int(remaining))
-                        Capsule()
-                            .fill(Palette.rail)
-                            .overlay(alignment: .leading) {
-                                GeometryReader { geometry in
-                                    Capsule().fill(countdown.focus?.onBreak == true ? .green : .orange).frame(width: geometry.size.width * (countdown.total > 0 ? remaining / countdown.total : 0))
-                                }
-                            }
-                            .frame(height: 4)
+                    }
+                    Spacer(minLength: 0)
+                    HStack(spacing: 4) {
+                        IconButton(symbol: "close-circle-linear", label: "Cancel timer") { countdown.cancel() }
+                        IconButton(symbol: "add-circle-linear", label: "Add a minute") { countdown.addMinute() }
+                        // Always solid: the one control you reach for mid-session.
+                        IconButton(symbol: countdown.isRunning ? "pause-bold" : "play-bold", label: countdown.isRunning ? "Pause timer" : "Resume timer", size: 17, box: 44, active: true) {
+                            countdown.isRunning ? countdown.pause() : countdown.resume()
+                        }
                     }
                 }
-                HStack(spacing: 2) {
-                    IconButton(symbol: countdown.isRunning ? "pause-bold" : "play-bold", label: countdown.isRunning ? "Pause timer" : "Resume timer", size: 20) {
-                        countdown.isRunning ? countdown.pause() : countdown.resume()
-                    }
-                    IconButton(symbol: "add-circle-linear", label: "Add a minute") { countdown.addMinute() }
-                    IconButton(symbol: "close-circle-linear", label: "Cancel timer") { countdown.cancel() }
-                }
+                .padding(.horizontal, 20)
+                .frame(height: 96)
+                .tile(level: countdown.total > 0 ? remaining / countdown.total : 0, tint: tint.opacity(0.2))
+                .animation(.linear(duration: 0.5), value: remaining)
             }
         } else {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 // The main thing this tab is for gets the big target; plain timers sit in one row under it.
                 Button {
                     withAnimation(Motion.easeOut(0.2)) { countdown.startFocus() }
@@ -181,34 +181,11 @@ struct TimerView: View {
                         Button { withAnimation(Motion.easeOut(0.2)) { countdown.start(minutes: minutes) } } label: {
                             Text("\(Int(minutes)) min").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(TintedStyle(height: 28))
+                        .buttonStyle(TintedStyle(height: 32))
                         .accessibilityLabel("Start a \(Int(minutes)) minute timer")
                     }
                 }
             }
-        }
-    }
-}
-
-/// A whole row that's one button: a quiet well that brightens under the pointer and dips when pressed.
-private struct CardStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Card(configuration: configuration)
-    }
-
-    private struct Card: View {
-        let configuration: ButtonStyleConfiguration
-        @State private var hovering = false
-
-        var body: some View {
-            configuration.label
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(hovering ? Palette.rail : Palette.well))
-                .contentShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
-                .scaleEffect(configuration.isPressed ? 0.98 : 1)
-                .onHover { hovering = $0 }
-                .animation(Motion.ease(0.15), value: hovering)
-                .animation(Motion.easeOut(0.16), value: configuration.isPressed)
         }
     }
 }

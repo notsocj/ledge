@@ -224,7 +224,7 @@ private struct TabPills: View {
     let select: (Tool) -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 1) {
             ForEach(tabs) { tab in
                 TabPill(tab: tab, selected: tab == selection, namespace: namespace) { select(tab) }
             }
@@ -246,7 +246,7 @@ private struct TabPill: View {
                     // Ledge's own F1 mark is the tab's icon and its name at once.
                     F1Mark().frame(width: 26, height: 10)
                 } else {
-                    Icon(name: tab.symbol, size: 13)
+                    Icon(name: tab.symbol, size: 14)
                 }
                 if selected && tab != .f1 {
                     Text(tab.shortTitle)
@@ -257,10 +257,10 @@ private struct TabPill: View {
             }
             .foregroundStyle(selected || hovering ? Palette.paper : Palette.ash)
             .padding(.horizontal, selected ? 9 : 5)
-            .frame(minWidth: 23, minHeight: 22)
+            .frame(minWidth: 24, minHeight: 24)
             .background {
                 if selected {
-                    Capsule().glass().matchedGeometryEffect(id: "pill", in: namespace)
+                    Capsule().fill(Palette.rail).matchedGeometryEffect(id: "pill", in: namespace)
                 }
             }
             .contentShape(Capsule())
@@ -323,14 +323,13 @@ struct Wings<Leading: View, Trailing: View>: View {
 }
 
 /// A round icon button: faint circle on hover, a slight press-down, and symbol morphs on change.
-/// With `plate`, a dim circle shows even at rest, for toolbar buttons that should read as buttons.
+/// Something switched on turns solid white with a black icon, so on and off can't be confused.
 struct IconButton: View {
     let symbol: String
     let label: String
     var size: CGFloat = 15
     var box: CGFloat = 36
     var active = false
-    var plate = false
     let action: () -> Void
     @State private var hovering = false
 
@@ -340,14 +339,15 @@ struct IconButton: View {
                 .id(symbol)
                 .transition(.blurReplace) // play ⇄ pause and similar swaps blur into each other
                 .frame(width: box, height: box)
-                .background(Circle().glass(hovering || active ? Palette.rail : Palette.well).opacity(hovering || active || plate ? 1 : 0))
+                .background(Circle().fill(active ? Palette.paper : Palette.rail).opacity(hovering || active ? 1 : 0))
                 .contentShape(Circle())
         }
         .buttonStyle(PressStyle())
         // Big media controls are always white; small utility buttons stay quiet until used.
-        .foregroundStyle(active || hovering || box >= 30 ? Palette.paper : Palette.graphite)
+        .foregroundStyle(active ? .black : hovering || box > 30 ? Palette.paper : Palette.graphite)
         .onHover { hovering = $0 }
         .animation(Motion.ease(0.15), value: hovering)
+        .animation(Motion.easeOut(0.2), value: active)
         .animation(Motion.easeOut(0.2), value: symbol)
         .accessibilityLabel(label)
     }

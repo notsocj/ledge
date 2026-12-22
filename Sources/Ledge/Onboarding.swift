@@ -210,9 +210,9 @@ private struct PersonaCard: View {
             }
             .padding(10)
             .background {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.tile - 4, style: .continuous)
                     .fill(Palette.rail.opacity(selected ? 1 : hovering ? 0.6 : 0.35))
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.tile - 4, style: .continuous)
                     .strokeBorder(Palette.paper.opacity(selected ? 0.5 : 0), lineWidth: 1)
             }
             .scaleEffect(selected ? 1.02 : 1) // the picked card lifts a little
@@ -245,8 +245,7 @@ private struct ToolChip: View {
             .padding(.horizontal, 9)
             .frame(height: 28)
             .background {
-                RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Palette.rail).opacity(on ? 1 : 0)
-                RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Palette.rail, lineWidth: 1).opacity(on ? 0 : 1)
+                Capsule().fill(on ? Palette.rail : Palette.well.opacity(0.5))
             }
             .contentShape(Rectangle())
         }

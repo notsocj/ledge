@@ -9,7 +9,7 @@ struct HomeView: View {
     @State private var shown = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
             if !widgets.isEmpty {
                 HomeWidgets(nowPlaying: app.nowPlaying, agenda: app.agenda, widgets: widgets, shown: shown, open: open)
             }
@@ -20,7 +20,8 @@ struct HomeView: View {
                     if chips { StatusRow(app: app, open: open) } else { Spacer(minLength: 0) }
                     if actions { QuickActions(app: app) }
                 }
-                .frame(height: 28)
+                .padding(.leading, 8)
+                .frame(height: 32)
                 .entrance(2, shown)
             }
         }
@@ -56,7 +57,7 @@ struct HomeWidgets: View {
     let open: (Tool) -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 24) {
+        HStack(spacing: 8) {
             ForEach(Array(widgets.enumerated()), id: \.offset) { index, widget in
                 switch widget {
                 case .media: MediaWidget(nowPlaying: nowPlaying, wide: widgets.count == 1) { open(.media) }.entrance(index, shown)
@@ -64,6 +65,7 @@ struct HomeWidgets: View {
                 }
             }
         }
+        .fixedSize(horizontal: false, vertical: true) // both tiles as tall as the taller one
     }
 }
 
@@ -94,13 +96,13 @@ private struct MediaWidget: View {
     var wide = false
     let openPlayer: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var artworkSize: CGFloat { wide ? 96 : 88 }
+    private let artworkSize: CGFloat = 88
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(spacing: 12) {
             Button(action: openPlayer) {
                 ZStack(alignment: .bottomTrailing) {
-                    Artwork(image: nowPlaying.artwork, size: artworkSize, radius: Radius.well)
+                    Artwork(image: nowPlaying.artwork, size: artworkSize, radius: Radius.inner)
                         .overlay {
                             if nowPlaying.artwork == nil {
                                 Icon(name: "music-note-linear", size: 28).foregroundStyle(Palette.ash)
@@ -159,7 +161,10 @@ private struct MediaWidget: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: artworkSize, alignment: nowPlaying.hasTrack ? .topLeading : .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .padding(.trailing, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .artTile(nowPlaying.hasTrack ? Color(nsColor: nowPlaying.accent) : nil)
         .animation(Motion.easeOut(0.25), value: nowPlaying.appBundleID)
     }
 
@@ -180,10 +185,14 @@ private struct WeekWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(selected.formatted(.dateTime.month(.wide)))
-                .font(Typeface.title)
-                .foregroundStyle(Palette.paper)
-                .contentTransition(.opacity)
+            HStack(spacing: 5) {
+                Text(selected.formatted(.dateTime.weekday(.wide))).foregroundStyle(Palette.paper)
+                Text(selected.formatted(.dateTime.month(.wide).day())).foregroundStyle(Palette.ash)
+            }
+            .font(Typeface.title)
+            .lineLimit(1)
+            .contentTransition(.opacity)
+            .padding(.leading, 4)
             HStack(spacing: 0) {
                 ForEach(agenda.weekDays, id: \.self) { day in
                     DayCell(day: day, selected: Calendar.current.isDate(day, inSameDayAs: selected),
@@ -193,10 +202,14 @@ private struct WeekWidget: View {
                 }
             }
             dayDetail
+                .padding(.leading, 4)
                 .id(selected)
                 .transition(.opacity)
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .tile()
     }
 
     @ViewBuilder private var dayDetail: some View {
@@ -255,7 +268,7 @@ private struct DayCell: View {
                     .foregroundStyle(today || selected ? Palette.paper : Palette.graphite)
                     .frame(width: 22, height: 22)
                     .background {
-                        if selected { Circle().glass().matchedGeometryEffect(id: "day", in: namespace) }
+                        if selected { Circle().fill(Palette.rail).matchedGeometryEffect(id: "day", in: namespace) }
                         if today { Circle().fill(Color(nsColor: .controlAccentColor)) } // your Mac's own accent color
                     }
                 Circle()
@@ -322,9 +335,11 @@ private struct QuickActions: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(actions, id: \.self) { button(for: $0) }
         }
+        .padding(2)
+        .background(Capsule().fill(Palette.well)) // one dock, not a row of separate circles
         .fixedSize()
     }
 
@@ -332,22 +347,22 @@ private struct QuickActions: View {
         switch action {
         case .mic:
             let muted = app.microphone.isMuted
-            IconButton(symbol: muted ? "microphone-bold" : "microphone-linear", label: muted ? "Unmute microphone" : "Mute microphone", size: 12, box: 28, active: muted, plate: true) {
+            IconButton(symbol: muted ? "microphone-bold" : "microphone-linear", label: muted ? "Unmute microphone" : "Mute microphone", size: 12, box: 28, active: muted) {
                 app.microphone.toggle()
             }
             .help(muted ? "Microphone muted (⌃⌥M)" : "Mute microphone (⌃⌥M)")
         case .awake:
             let on = app.keepAwake.isOn
             // An open eye: your Mac stays awake while it's lit.
-            IconButton(symbol: on ? "eye-bold" : "eye-linear", label: on ? "Let Mac sleep" : "Keep Mac awake", size: 12, box: 28, active: on, plate: true) {
+            IconButton(symbol: on ? "eye-bold" : "eye-linear", label: on ? "Let Mac sleep" : "Keep Mac awake", size: 12, box: 28, active: on) {
                 app.keepAwake.toggle()
             }
             .help(on ? "Keeping your Mac awake" : "Keep your Mac awake")
         case .screenshot:
-            IconButton(symbol: "camera-linear", label: "Take a screenshot", size: 12, box: 28, plate: true) { app.takeScreenshot() }
+            IconButton(symbol: "camera-linear", label: "Take a screenshot", size: 12, box: 28) { app.takeScreenshot() }
                 .help("Take a screenshot (⌃⌥S)")
         case .color:
-            IconButton(symbol: "pipette-linear", label: "Pick a color", size: 12, box: 28, plate: true) { app.pickColor() }
+            IconButton(symbol: "pipette-linear", label: "Pick a color", size: 12, box: 28) { app.pickColor() }
                 .help("Pick a color on screen (⌃⌥P)")
         case .output:
             OutputMenu(outputs: app.audioOutputs)
@@ -515,7 +530,6 @@ private struct OutputMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .frame(width: 28, height: 28)
-        .background(Circle().fill(Palette.well))
         .foregroundStyle(Palette.graphite)
         .help("Choose where sound plays")
         .accessibilityLabel("Audio output")

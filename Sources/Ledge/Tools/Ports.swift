@@ -83,13 +83,16 @@ struct PortsView: View {
                     Text(ports.listeners.count == 1 ? "1 server on localhost" : "\(ports.listeners.count) servers on localhost")
                         .font(Typeface.caption)
                         .foregroundStyle(Palette.graphite)
+                        .padding(.leading, 8)
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 2) {
                             ForEach(ports.listeners) { PortRow(listener: $0, stop: { ports.stop($0) }) }
                         }
                     }
                     .frame(height: CGFloat(min(ports.listeners.count, 5)) * 34 - 2)
-                    .padding(.horizontal, -10) // the rows' hover fill reaches past the text, so the dots line up with the header
+                    .clipShape(.rect(cornerRadius: Radius.inner, style: .continuous))
+                    .padding(8)
+                    .tile()
                 }
             }
         }
@@ -142,7 +145,7 @@ private struct PortRow: View {
         .padding(.leading, 10)
         .padding(.trailing, 6)
         .frame(height: 32)
-        .background(RoundedRectangle(cornerRadius: Radius.control + 2, style: .continuous).fill(Palette.well).opacity(hovering || confirming ? 1 : 0))
+        .background(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous).fill(Palette.well).opacity(hovering || confirming ? 1 : 0))
         .onHover { hovering = $0 }
         .task(id: confirming) {
             guard confirming else { return }

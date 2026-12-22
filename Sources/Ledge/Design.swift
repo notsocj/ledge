@@ -9,8 +9,8 @@ enum Palette {
     static let ash = Color.white.opacity(0.46)
     /// Fills for controls and selections.
     static let rail = Color.white.opacity(0.14)
-    /// A quieter surface for wells like the notes field.
-    static let well = Color.white.opacity(0.07)
+    /// The surface of a tile, the one container everything in the open island sits in.
+    static let well = Color.white.opacity(0.08)
     static let warning = Color(nsColor: .systemOrange) // a usage limit is nearly spent
     static let live = Color(nsColor: .systemGreen) // something running right now
     // Notification accents are quiet on black; the bright badge anchors the capsule at a glance.
@@ -20,12 +20,13 @@ enum Palette {
     static let notificationAmber = Color(red: 0.94, green: 0.80, blue: 0.53)
 }
 
-/// Corner radii nest: a shape inside the island is rounder the closer it sits to the island's own
-/// 38pt corner, so curves run parallel instead of fighting.
+/// Corner radii nest: the island's corner is 34pt, a tile sits 10pt inside it, and what a tile holds
+/// sits 10pt inside that, so every curve runs parallel to the one around it.
 enum Radius {
+    static let island: CGFloat = 34
+    static let tile: CGFloat = 24
+    static let inner: CGFloat = 14
     static let control: CGFloat = 10
-    static let card: CGFloat = 16
-    static let well: CGFloat = 20
 }
 
 enum Motion {
@@ -47,18 +48,35 @@ enum Motion {
     static func ease(_ duration: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: duration) }
 }
 
-extension Shape {
-    /// Liquid Glass on macOS 26 and later, always the dark variant so it reads on the black island;
-    /// the flat white fill on older systems.
-    @ViewBuilder func glass(_ fallback: Color = Palette.rail) -> some View {
-        if #available(macOS 26, *) {
-            // Black gives the glass nothing to refract, so a white tint and a lit top edge make it read.
-            Color.clear
-                .glassEffect(.regular.tint(.white.opacity(0.16)).interactive(), in: self)
-                .overlay(stroke(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
-                .environment(\.colorScheme, .dark)
-        } else {
-            fill(fallback)
+extension View {
+    /// Puts content on a tile. With `level`, the tile itself fills from the left, so a countdown needs
+    /// no separate progress bar.
+    func tile(radius: CGFloat = Radius.tile, level: Double? = nil, tint: Color = .clear) -> some View {
+        background {
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            Palette.well
+                .overlay(alignment: .leading) {
+                    if let level {
+                        GeometryReader { geometry in
+                            tint.frame(width: geometry.size.width * min(1, max(0, level)))
+                        }
+                    }
+                }
+                .clipShape(shape)
+        }
+    }
+
+    /// A tile lit by the album art's own colour, strongest at the corner where the art sits.
+    func artTile(_ accent: Color?) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+                .fill(Palette.well)
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+                        .fill(LinearGradient(colors: [(accent ?? .clear).opacity(0.38), (accent ?? .clear).opacity(0.06)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+                .animation(Motion.easeOut(0.25), value: accent)
         }
     }
 }
@@ -97,11 +115,14 @@ struct NotchShape: Shape {
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
         path.addQuadCurve(to: CGPoint(x: rect.minX + t, y: rect.minY + t), control: CGPoint(x: rect.minX + t, y: rect.minY))
         path.addLine(to: CGPoint(x: rect.minX + t, y: rect.maxY - b))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + t + b, y: rect.maxY), control: CGPoint(x: rect.minX + t, y: rect.maxY))
+        let c = b * 0.4 // near-circular handles, so the corner runs parallel to the tiles inside it
+        path.addCurve(to: CGPoint(x: rect.minX + t + b, y: rect.maxY),
+                      control1: CGPoint(x: rect.minX + t, y: rect.maxY - c), control2: CGPoint(x: rect.minX + t + c, y: rect.maxY))
         path.addCurve(to: CGPoint(x: rect.maxX - t - b, y: rect.maxY),
                       control1: CGPoint(x: rect.midX - b, y: rect.maxY + bend),
                       control2: CGPoint(x: rect.midX + b, y: rect.maxY + bend))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX - t, y: rect.maxY - b), control: CGPoint(x: rect.maxX - t, y: rect.maxY))
+        path.addCurve(to: CGPoint(x: rect.maxX - t, y: rect.maxY - b),
+                      control1: CGPoint(x: rect.maxX - t - c, y: rect.maxY), control2: CGPoint(x: rect.maxX - t, y: rect.maxY - c))
         path.addLine(to: CGPoint(x: rect.maxX - t, y: rect.minY + t))
         path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.maxX - t, y: rect.minY))
         path.closeSubpath()
@@ -245,6 +266,29 @@ struct TintedStyle: ButtonStyle {
                 .background(Capsule().fill(Palette.rail).opacity(hovering ? 1.6 : 1))
                 .contentShape(Capsule())
                 .scaleEffect(configuration.isPressed ? 0.96 : 1)
+                .onHover { hovering = $0 }
+                .animation(Motion.ease(0.15), value: hovering)
+                .animation(Motion.easeOut(0.16), value: configuration.isPressed)
+        }
+    }
+}
+
+/// A whole row that's one button: a tile that brightens under the pointer and dips when pressed.
+struct CardStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Card(configuration: configuration)
+    }
+
+    private struct Card: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(hovering ? Palette.rail : Palette.well))
+                .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
                 .onHover { hovering = $0 }
                 .animation(Motion.ease(0.15), value: hovering)
                 .animation(Motion.easeOut(0.16), value: configuration.isPressed)

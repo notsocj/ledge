@@ -69,7 +69,7 @@ import SwiftUI
                         }
                         .foregroundStyle(Palette.paper).padding(.horizontal, 24).frame(height: 32)
                         F1View(companion: companion)
-                            .padding(.top, 8).padding(.horizontal, 24).padding(.bottom, 14)
+                            .padding(.top, 8).padding(.horizontal, 24).padding(.bottom, NotchModel.contentInsets.bottom)
                     }
                     .frame(width: 560, alignment: .top)
                 } else {

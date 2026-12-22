@@ -58,19 +58,32 @@ enum Snapshots {
         app.stats.sample()
         try? await Task.sleep(for: .seconds(1))
         app.stats.sample()
+        for text in ["npm run build && npm run deploy", "Meet at the north gate, 6:30", "#FF8A3D", "https://keepledge.vercel.app"] {
+            app.clipboard.insert(.text(text)) // kept in memory only
+        }
 
         // Each persona alone, a few common mixes, and everything at once.
         let mixes: [[Persona]] = Persona.allCases.map { [$0] } + [[.developer, .designer], [.creator, .developer], [.professional, .student], Persona.allCases]
         app.model.expanded = true
+        // `--only all,developer` renders just those layouts, so a design check takes seconds.
+        let only = CommandLine.arguments.firstIndex(of: "--only").flatMap { CommandLine.arguments.dropFirst($0 + 1).first }?.split(separator: ",").map(String.init)
         for personas in mixes {
             app.preferences.preview = personas
             let name = personas.count == Persona.allCases.count ? "all" : personas.map(\.rawValue).joined(separator: "+")
+            if let only, !only.contains(name) { continue }
             for tab in app.tabs {
                 app.model.tab = tab
                 try? await Task.sleep(for: .milliseconds(700)) // tab tasks load and the island measures itself
                 capture(host, "\(name)-\(tab.rawValue)", in: folder)
             }
         }
+
+        app.preferences.preview = Persona.allCases
+        app.model.tab = .timer
+        app.countdown.startFocus()
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "timer-running", in: folder)
+        app.countdown.cancel()
 
         // Setup, as a developer would see it.
         app.preferences.preview = [.developer]
