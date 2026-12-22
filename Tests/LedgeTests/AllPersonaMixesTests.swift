@@ -59,6 +59,6 @@ private let mixes: [[Persona]] = {
     // measured from a snapshot (5 rows came to 309pt). Adding tools past 25 needs a sixth row.
     let chips = Tool.allCases.count - 1 // Home isn't offered; it's always on
     let rows = (chips + 4) / 5
-    let height = 32 + 8 + 91 + CGFloat(rows) * 28 + CGFloat(rows - 1) * 6 + 14
+    let height = NotchModel.topMargin + 32 + 8 + 91 + CGFloat(rows) * 28 + CGFloat(rows - 1) * 6 + 14
     #expect(height <= NotchModel.maxHeight, "\(rows) rows of tools need \(height)pt")
 }

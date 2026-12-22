@@ -27,6 +27,8 @@ enum Banner: Equatable {
 final class NotchModel {
     static let width: CGFloat = 532
     static let maxHeight: CGFloat = 330
+    /// Extra room between the screen's edge and the top row, on top of centring it beside the notch.
+    static let topMargin: CGFloat = 4
     /// Space above and below a tab's content inside the open island.
     static let contentInsets = (top: CGFloat(8), bottom: CGFloat(10))
 
@@ -53,7 +55,7 @@ final class NotchModel {
 
     var expandedSize: CGSize {
         let content = onboarding != nil ? pageHeight : contentHeights[tab] ?? 120
-        return CGSize(width: Self.width, height: min(Self.maxHeight, notchSize.height + Self.contentInsets.top + content + Self.contentInsets.bottom))
+        return CGSize(width: Self.width, height: min(Self.maxHeight, Self.topMargin + notchSize.height + Self.contentInsets.top + content + Self.contentInsets.bottom))
     }
     /// Keep room for the expanded notification surface and its shadow after viewing a short tab.
     var panelHeight: CGFloat {

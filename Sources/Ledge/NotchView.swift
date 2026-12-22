@@ -171,6 +171,7 @@ struct NotchView: View {
                 OnboardingStrip(step: flow.step)
                     .frame(height: model.notchSize.height)
                     .padding(.horizontal, 8)
+                    .padding(.top, NotchModel.topMargin)
                 OnboardingView(app: app, flow: flow)
                     .fixedSize(horizontal: false, vertical: true)
                     .background { GeometryReader { Color.clear.preference(key: PageHeight.self, value: $0.size.height) } }
@@ -198,6 +199,7 @@ struct NotchView: View {
             }
             .frame(height: model.notchSize.height)
             .padding(.horizontal, 17) // lines the outer icons up with the content below
+            .padding(.top, NotchModel.topMargin)
 
             tabContent
                 // Stats has tiles, which carry their own margins; everything else needs room around it.
