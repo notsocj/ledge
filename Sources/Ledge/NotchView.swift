@@ -198,12 +198,12 @@ struct NotchView: View {
                 }
             }
             .frame(height: model.notchSize.height)
-            .padding(.horizontal, 17) // lines the outer icons up with the content below
+            .padding(.horizontal, 11) // lines the outer icons up with the content below
             .padding(.top, NotchModel.topMargin)
 
             tabContent
                 // Stats has tiles, which carry their own margins; everything else needs room around it.
-                .padding(model.tab == .stats ? EdgeInsets() : EdgeInsets(top: 8, leading: 12, bottom: 10, trailing: 12))
+                .padding(model.tab == .stats ? EdgeInsets() : EdgeInsets(top: 8, leading: 6, bottom: 10, trailing: 6))
                 .fixedSize(horizontal: false, vertical: true) // natural height, which sizes the island
                 .background { GeometryReader { Color.clear.preference(key: TabHeights.self, value: [model.tab: $0.size.height]) } }
                 .id(model.tab)
