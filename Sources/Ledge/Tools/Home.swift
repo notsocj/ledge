@@ -2,26 +2,23 @@ import AppKit
 import EventKit
 import SwiftUI
 
-/// The first thing the island shows: what's playing, your week, quick actions, and one status row
-/// for everything else. Each part opens its full tool.
+/// The first thing the island shows: the song at one side, what's next at the other, and nothing under the
+/// notch between them. A line appears below only for something you'd want to know right now.
 struct HomeView: View {
     let app: NotchController
     @State private var shown = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if !widgets.isEmpty {
-                HomeWidgets(nowPlaying: app.nowPlaying, agenda: app.agenda, widgets: widgets, shown: shown, open: open)
+        VStack(alignment: .leading, spacing: 10) {
+            if widgets.isEmpty && claude == nil {
+                EmptyTab(symbol: "home-2-linear", title: "Nothing on Home", hint: "Turn on Now playing or Calendar week in Settings.")
+            } else {
+                HomeWidgets(nowPlaying: app.nowPlaying, agenda: app.agenda, widgets: widgets, claude: claude,
+                            clocks: app.preferences.isOn(.worldClock) ? app.worldClock.zones : [], shown: shown, open: open)
             }
-            // One bar along the bottom: what's going on at the left, things to do at the right.
-            let chips = StatusRow.hasChips(app), actions = QuickActions.hasActions(app)
-            if chips || actions {
-                HStack(spacing: 12) {
-                    if chips { StatusRow(app: app, open: open) } else { Spacer(minLength: 0) }
-                    if actions { QuickActions(app: app) }
-                }
-                .frame(height: 28)
-                .entrance(2, shown)
+            let notices = HomeNotice.current(app)
+            if !notices.isEmpty {
+                NoticeRow(app: app, notices: notices, open: open).entrance(2, shown)
             }
         }
         .onAppear { shown = true }
@@ -30,7 +27,6 @@ struct HomeView: View {
             app.usage.refresh()
             while !Task.isCancelled {
                 app.stats.sample()
-                if app.preferences.isOn(.audioOutput) { app.audioOutputs.refresh() }
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -41,30 +37,80 @@ struct HomeView: View {
         app.preferences.layout.homeWidgets.filter { app.preferences.isOn($0 == .media ? .media : .calendar) }
     }
 
+    private var claude: Limit? {
+        guard app.preferences.isOn(.stats), app.usage.showsClaude, case .limit(let limit) = app.usage.claude else { return nil }
+        return limit
+    }
+
     private func open(_ tool: Tool) {
         withAnimation(Motion.snappy) { app.open(tool) }
     }
 }
 
-/// Shared by Home and its isolated visual preview. The week keeps a fixed width and the song takes
-/// the rest; a single widget takes the whole row.
+/// Shared by Home and its isolated visual preview.
 struct HomeWidgets: View {
     let nowPlaying: NowPlaying
     let agenda: Agenda
     let widgets: [HomeWidget]
+    var claude: Limit?
+    var clocks: [String] = []
     var shown = true
+    /// Starting states, so previews can show them without a pointer.
+    var showsControls = false
+    @State var showsWeek = false
     let open: (Tool) -> Void
+    @State private var selected = Calendar.current.startOfDay(for: .now)
 
     var body: some View {
-        HStack(alignment: .top, spacing: 24) {
-            ForEach(Array(widgets.enumerated()), id: \.offset) { index, widget in
-                switch widget {
-                case .media: MediaWidget(nowPlaying: nowPlaying, wide: widgets.count == 1, first: index == 0) { open(.media) }.entrance(index, shown)
-                case .week: WeekWidget(agenda: agenda).frame(maxWidth: widgets.count == 1 ? .infinity : 212).entrance(index, shown)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 20) {
+                ForEach(Array(widgets.enumerated()), id: \.offset) { index, widget in
+                    let edge: Alignment = index == 0 ? .leading : .trailing
+                    switch widget {
+                    case .media:
+                        MediaWidget(nowPlaying: nowPlaying, glows: index == 0, hovering: showsControls) { open(.media) }
+                            .frame(maxWidth: .infinity, alignment: edge)
+                            .entrance(index, shown)
+                    case .week:
+                        HStack(spacing: 12) {
+                            if index > 0 { claudeTile }
+                            NextUp(agenda: agenda, day: selected, showsWeek: showsWeek, toggleWeek: toggleWeek)
+                            if index == 0 { claudeTile }
+                        }
+                        .frame(maxWidth: widgets.count == 1 ? .infinity : 244, alignment: edge)
+                        .entrance(index, shown)
+                    }
+                }
+                if !widgets.contains(.week) {
+                    HStack(spacing: 16) {
+                        claudeTile
+                        if nowPlaying.hasTrack { // the calendar's side is free, so the song's progress goes there
+                            TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                                ProgressRow(time: nowPlaying.position(at: context.date), duration: nowPlaying.duration,
+                                            accent: Color(nsColor: nowPlaying.accent))
+                            }
+                            .frame(width: 130)
+                        }
+                    }
+                    .entrance(1, shown)
                 }
             }
+            .frame(height: MediaWidget.artworkSize)
+            if showsWeek && widgets.contains(.week) {
+                WeekStrip(agenda: agenda, clocks: clocks, selected: $selected).transition(.opacity)
+            }
         }
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var claudeTile: some View {
+        if let claude { ClaudeTile(limit: claude) { open(.stats) } }
+    }
+
+    private func toggleWeek() {
+        withAnimation(Motion.snappy) {
+            showsWeek.toggle()
+            if !showsWeek { selected = Calendar.current.startOfDay(for: .now) }
+        }
     }
 }
 
@@ -90,78 +136,182 @@ private extension View {
 // MARK: Media
 
 private struct MediaWidget: View {
+    static let artworkSize: CGFloat = 56
+
     let nowPlaying: NowPlaying
-    /// Alone on Home, the player also has room for progress beside its controls.
-    var wide = false
-    var first = true
+    let glows: Bool
+    @State var hovering: Bool
     let openPlayer: () -> Void
-    private let artworkSize: CGFloat = 88
 
     var body: some View {
-        HStack(spacing: 16) {
-            ArtworkButton(nowPlaying: nowPlaying, size: artworkSize, label: "Open the player", glows: first, action: openPlayer)
+        HStack(spacing: 12) {
+            ArtworkButton(nowPlaying: nowPlaying, size: Self.artworkSize, radius: Radius.inner, label: "Open the player", glows: glows, action: openPlayer)
 
-            VStack(alignment: .leading, spacing: 0) {
-                // Song and artist only; the album and lyrics are a click away in the Music tab.
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(nowPlaying.hasTrack ? nowPlaying.title : "Nothing playing")
-                        .font(Typeface.title)
-                        .foregroundStyle(Palette.paper)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .help(nowPlaying.hasTrack ? nowPlaying.title : "Nothing playing")
+            VStack(alignment: .leading, spacing: 3) {
+                Text(nowPlaying.hasTrack ? nowPlaying.title : "Nothing playing")
+                    .font(Typeface.title)
+                    .foregroundStyle(Palette.paper)
+                    .help(nowPlaying.hasTrack ? nowPlaying.title : "Nothing playing")
+                // Pointing at the song swaps the artist for the controls, in the same space so nothing moves.
+                let controls = hovering && nowPlaying.hasTrack
+                ZStack(alignment: .leading) {
                     Text(nowPlaying.hasTrack ? nowPlaying.artist : nowPlaying.source.emptyHint)
                         .font(Typeface.row)
                         .foregroundStyle(Palette.graphite)
-                        .lineLimit(1)
-                }
-                if nowPlaying.hasTrack {
-                    Spacer(minLength: 4)
-                    HStack(spacing: 14) {
-                        HStack(spacing: 2) {
-                            IconButton(symbol: "skip-previous-bold", label: "Previous track", size: 13, box: 30) { nowPlaying.send(.previous) }
-                            IconButton(symbol: nowPlaying.isPlaying ? "pause-bold" : "play-bold", label: nowPlaying.isPlaying ? "Pause" : "Play", size: 18, box: 34) {
-                                nowPlaying.send(.togglePlayPause)
-                            }
-                            IconButton(symbol: "skip-next-bold", label: "Next track", size: 13, box: 30) { nowPlaying.send(.next) }
+                        .opacity(controls ? 0 : 1)
+                    if nowPlaying.hasTrack {
+                        HStack(spacing: 4) {
+                            IconButton(symbol: "skip-previous-bold", label: "Previous track", size: 11, box: 26) { nowPlaying.send(.previous) }
+                            IconButton(symbol: playSymbol, label: playLabel, size: 14, box: 26) { nowPlaying.send(.togglePlayPause) }
+                            IconButton(symbol: "skip-next-bold", label: "Next track", size: 11, box: 26) { nowPlaying.send(.next) }
                         }
                         .fixedSize()
-                        .padding(.leading, -7) // optically align the first icon with the text, not its hover circle
-                        if wide {
-                            TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                                ProgressRow(time: nowPlaying.position(at: context.date), duration: nowPlaying.duration,
-                                            accent: Color(nsColor: nowPlaying.accent))
-                            }
-                        }
+                        .padding(.leading, -6) // the first icon lines up with the text, not its hover circle
+                        .opacity(controls ? 1 : 0)
+                        .allowsHitTesting(controls)
                     }
                 }
+                .frame(height: 16)
             }
+            .lineLimit(1)
             .contentTransition(.opacity)
             .animation(Motion.easeOut(0.25), value: nowPlaying.trackKey)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: artworkSize, alignment: nowPlaying.hasTrack ? .topLeading : .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(Motion.easeOut(0.25), value: nowPlaying.appBundleID)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .animation(Motion.easeOut(0.15), value: hovering)
+        // The controls are hidden until you point, which VoiceOver can't do.
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: playLabel) { nowPlaying.send(.togglePlayPause) }
+        .accessibilityAction(named: "Next track") { nowPlaying.send(.next) }
+        .accessibilityAction(named: "Previous track") { nowPlaying.send(.previous) }
+    }
+
+    private var playSymbol: String { nowPlaying.isPlaying ? "pause-bold" : "play-bold" }
+    private var playLabel: String { nowPlaying.isPlaying ? "Pause" : "Play" }
+}
+
+// MARK: Tiles
+
+/// The small square Home's readings share: the Claude limit and today's date.
+private struct HomeTile<Content: View>: View {
+    var selected = false
+    let action: () -> Void
+    @ViewBuilder let content: Content
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            content
+                .frame(width: 46, height: 48)
+                .background(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous)
+                    .fill(selected ? Palette.paper : hovering ? Palette.rail : Palette.well))
+        }
+        .buttonStyle(PressStyle())
+        .onHover { hovering = $0 }
+        .animation(Motion.ease(0.15), value: hovering)
+    }
+}
+
+private struct ClaudeTile: View {
+    let limit: Limit
+    let openStats: () -> Void
+
+    var body: some View {
+        let percent = "\(Int(limit.percent.rounded()))%"
+        let detail = "Claude limit: \(percent) used" + (limit.resetsAt.map { ", resets in \(Meter.until($0))" } ?? "")
+        HomeTile(action: openStats) {
+            VStack(spacing: 5) {
+                Icon(name: "claude-logo", size: 15)
+                Text(percent)
+                    .font(Typeface.headline.monospacedDigit())
+                    .foregroundStyle(limit.percent >= 90 ? Palette.warning : Palette.paper)
+            }
+        }
+        .help(detail)
+        .accessibilityLabel(detail)
     }
 }
 
 // MARK: Calendar
 
-private struct WeekWidget: View {
+/// The day and its next event. Clicking the date opens the week.
+private struct NextUp: View {
     let agenda: Agenda
-    @State private var selected = Calendar.current.startOfDay(for: .now)
+    let day: Date
+    let showsWeek: Bool
+    let toggleWeek: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HomeTile(selected: showsWeek, action: toggleWeek) {
+                VStack(spacing: 0) {
+                    Text(day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                        .font(Typeface.micro)
+                        .foregroundStyle(Color(nsColor: .systemRed))
+                    Text(day.formatted(.dateTime.day()))
+                        .font(.system(size: 19, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(showsWeek ? .black : Palette.paper)
+                        .contentTransition(.opacity)
+                }
+            }
+            .help(showsWeek ? "Hide the week" : "Show the week")
+            .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)). \(showsWeek ? "Hide" : "Show") the week")
+            detail
+        }
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch agenda.access {
+        case .granted:
+            let events = agenda.events(on: day)
+            if let next = events.first {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(next.title ?? "Untitled")
+                        .font(Typeface.title)
+                        .foregroundStyle(Palette.paper)
+                        .help(next.title ?? "Untitled")
+                    Text(Self.time(of: next) + (events.count > 1 && !showsWeek ? ", \(events.count - 1) more" : ""))
+                        .font(Typeface.row.monospacedDigit())
+                        .foregroundStyle(Palette.graphite)
+                }
+                .lineLimit(1)
+                if let link = Agenda.meetingLink(for: next) {
+                    Button("Join") { NSWorkspace.shared.open(link) }
+                        .buttonStyle(JoinStyle())
+                        .fixedSize()
+                }
+            } else {
+                Text(Calendar.current.isDateInToday(day) ? "Nothing else today" : "Nothing planned")
+                    .font(Typeface.row)
+                    .foregroundStyle(Palette.graphite)
+                    .lineLimit(1)
+            }
+        case .denied:
+            Button("Allow calendar access") {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
+            }
+            .buttonStyle(LinkStyle())
+        case .unknown:
+            Button("Connect calendar") { Task { await agenda.refresh() } }
+                .buttonStyle(LinkStyle())
+        }
+    }
+
+    private static func time(of event: EKEvent) -> String {
+        event.startDate <= .now ? "Until \(event.endDate.formatted(date: .omitted, time: .shortened))" : event.startDate.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+/// The week, the rest of the chosen day, and other cities' times.
+private struct WeekStrip: View {
+    let agenda: Agenda
+    let clocks: [String]
+    @Binding var selected: Date
     @Namespace private var selection
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
-                Text(selected.formatted(.dateTime.weekday(.wide)) + ",").foregroundStyle(Palette.paper)
-                Text(selected.formatted(.dateTime.month(.wide).day())).foregroundStyle(Palette.ash)
-            }
-            .font(Typeface.title)
-            .lineLimit(1)
-            .contentTransition(.opacity)
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 0) {
                 ForEach(agenda.weekDays, id: \.self) { day in
                     DayCell(day: day, selected: Calendar.current.isDate(day, inSameDayAs: selected),
@@ -170,43 +320,26 @@ private struct WeekWidget: View {
                     }
                 }
             }
-            .padding(.horizontal, -8) // the outer dates, centred in their columns, line up with the text
-            dayDetail
-                .id(selected)
-                .transition(.opacity)
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    @ViewBuilder private var dayDetail: some View {
-        switch agenda.access {
-        case .granted:
-            let events = agenda.events(on: selected)
-            if events.isEmpty {
-                Text(Calendar.current.isDateInToday(selected) ? "Nothing else today" : "Nothing on \(selected.formatted(.dateTime.weekday(.wide)))")
-                    .font(Typeface.caption)
-                    .foregroundStyle(Palette.ash)
-                    .padding(.top, 2)
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(events.prefix(2), id: \.calendarItemIdentifier) { EventLine(event: $0) }
-                    if events.count > 2 {
-                        Text("\(events.count - 2) more").font(Typeface.caption).foregroundStyle(Palette.ash)
+            .padding(.horizontal, -12) // the outer dates sit closer to the edges the row above lines up with
+            let rest = agenda.access == .granted ? Array(agenda.events(on: selected).dropFirst()) : [] // the first is beside the date
+            ForEach(rest.prefix(2), id: \.calendarItemIdentifier) { EventLine(event: $0) }
+            if rest.count > 2 {
+                Text("\(rest.count - 2) more").font(Typeface.caption).foregroundStyle(Palette.ash)
+            }
+            if !clocks.isEmpty {
+                TimelineView(.everyMinute) { context in
+                    HStack(spacing: 20) {
+                        ForEach(clocks, id: \.self) { zone in
+                            HStack(spacing: 4) {
+                                Text(WorldClock.city(zone)).foregroundStyle(Palette.ash)
+                                Text(WorldClock.time(zone, at: context.date)).foregroundStyle(Palette.graphite)
+                            }
+                        }
                     }
+                    .font(Typeface.value)
+                    .lineLimit(1)
                 }
             }
-        case .denied:
-            Button {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
-            } label: {
-                Label { Text("Allow calendar access") } icon: { Icon(name: "calendar-linear", size: 13) }
-            }
-            .buttonStyle(LinkStyle())
-        case .unknown:
-            Button { Task { await agenda.refresh() } } label: {
-                Label { Text("Connect calendar") } icon: { Icon(name: "calendar-linear", size: 13) }
-            }
-            .buttonStyle(LinkStyle())
         }
     }
 }
@@ -270,231 +403,78 @@ private struct LinkStyle: ButtonStyle {
     }
 }
 
-// MARK: Quick actions and status
+// MARK: Notices
 
-private struct QuickActions: View {
-    let app: NotchController
+/// The few things worth a line on Home, and only while they're true. Everything else has its own tab.
+enum HomeNotice: Equatable {
+    case timer, awake, codex, battery
 
-    /// In order of urgency: muting is the one you reach for in a hurry.
-    enum Action: CaseIterable {
-        case mic, awake, screenshot, color, output
-
-        var tool: Tool {
-            switch self {
-            case .mic: .micMute
-            case .awake: .keepAwake
-            case .screenshot: .screenshot
-            case .color: .colorPicker
-            case .output: .audioOutput
-            }
-        }
+    static func current(timer: Bool, awake: Bool, codex: Double?, battery: Int?, onPower: Bool) -> [HomeNotice] {
+        var notices: [HomeNotice] = []
+        if timer { notices.append(.timer) }
+        if awake { notices.append(.awake) }
+        if let codex, codex >= 90 { notices.append(.codex) }
+        if let battery, battery <= 20, !onPower { notices.append(.battery) }
+        return notices
     }
 
-    private var actions: [Action] { Action.allCases.filter { app.preferences.isOn($0.tool) } }
-
-    static func hasActions(_ app: NotchController) -> Bool {
-        Action.allCases.contains { app.preferences.isOn($0.tool) }
-    }
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(actions, id: \.self) { button(for: $0) }
-        }
-        .fixedSize()
-        .padding(.trailing, -6) // the last icon lines up with the edge, not its hover circle
-    }
-
-    @ViewBuilder private func button(for action: Action) -> some View {
-        switch action {
-        case .mic:
-            let muted = app.microphone.isMuted
-            IconButton(symbol: muted ? "microphone-bold" : "microphone-linear", label: muted ? "Unmute microphone" : "Mute microphone", size: 12, box: 28, active: muted) {
-                app.microphone.toggle()
-            }
-            .help(muted ? "Microphone muted (⌃⌥M)" : "Mute microphone (⌃⌥M)")
-        case .awake:
-            let on = app.keepAwake.isOn
-            // An open eye: your Mac stays awake while it's lit.
-            IconButton(symbol: on ? "eye-bold" : "eye-linear", label: on ? "Let Mac sleep" : "Keep Mac awake", size: 12, box: 28, active: on) {
-                app.keepAwake.toggle()
-            }
-            .help(on ? "Keeping your Mac awake" : "Keep your Mac awake")
-        case .screenshot:
-            IconButton(symbol: "camera-linear", label: "Take a screenshot", size: 12, box: 28) { app.takeScreenshot() }
-                .help("Take a screenshot (⌃⌥S)")
-        case .color:
-            IconButton(symbol: "pipette-linear", label: "Pick a color", size: 12, box: 28) { app.pickColor() }
-                .help("Pick a color on screen (⌃⌥P)")
-        case .output:
-            OutputMenu(outputs: app.audioOutputs)
-        }
+    @MainActor static func current(_ app: NotchController) -> [HomeNotice] {
+        var codex: Double?
+        if app.preferences.isOn(.stats), app.usage.showsCodex, case .limit(let limit) = app.usage.codex { codex = limit.percent }
+        return current(timer: app.preferences.isOn(.timer) && app.countdown.isActive, awake: app.keepAwake.isOn, codex: codex,
+                       battery: app.stats.battery?.percent, onPower: app.stats.battery?.onPower ?? true)
     }
 }
 
-/// One line of everything else, each piece opening its tool. Pieces only appear when they have something to say.
-private struct StatusRow: View {
+private struct NoticeRow: View {
     let app: NotchController
+    let notices: [HomeNotice]
     let open: (Tool) -> Void
 
     var body: some View {
-        // One clock for the whole row: the timer chip needs seconds, the world clock minutes.
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            // In your personas' order. Chips that don't fit are left out whole, least important first,
-            // rather than every chip being squeezed into "…".
-            PriorityRow(spacing: 20) {
-                ForEach(app.preferences.layout.chips, id: \.self) { kind in
-                    chip(for: kind, at: context.date)
+        HStack(spacing: 20) {
+            ForEach(notices, id: \.self) { notice in
+                switch notice {
+                case .timer:
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Notice(symbol: "stopwatch-linear", text: Countdown.format(app.countdown.remaining(at: context.date)), tint: Palette.warning) { open(.timer) }
+                    }
+                case .awake:
+                    Notice(symbol: "eye-bold", text: "Staying awake", tint: Palette.graphite) { app.keepAwake.off() }
+                        .help("Your Mac won't sleep. Click to let it.")
+                case .codex:
+                    if case .limit(let limit) = app.usage.codex {
+                        Notice(symbol: "codex-logo", text: "Codex \(Int(limit.percent.rounded()))%", tint: Palette.warning) { open(.stats) }
+                    }
+                case .battery:
+                    Notice(symbol: "battery-low-bold", text: "\(app.stats.battery?.percent ?? 0)%", tint: Palette.warning) { open(.stats) }
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 20)
-        .clipped()
-    }
-
-    static func hasChips(_ app: NotchController) -> Bool {
-        app.preferences.layout.chips.contains { shows($0, app) }
-    }
-
-    /// Whether a chip has something to say right now. Battery is everyone's; the rest follow their tool.
-    static func shows(_ kind: StatusChip, _ app: NotchController) -> Bool {
-        let isOn = app.preferences.isOn
-        switch kind {
-        case .timer: return isOn(.timer) && app.countdown.isActive
-        case .shelf: return isOn(.shelf) && !app.shelf.files.isEmpty
-        case .clipboard: return isOn(.clipboard) && !app.clipboard.entries.isEmpty
-        case .battery: return app.stats.battery != nil
-        case .cpu: return isOn(.stats) && app.stats.cpu != nil
-        case .claude: if case .limit = app.usage.claude { return isOn(.stats) && app.usage.showsClaude } else { return false }
-        case .codex: if case .limit = app.usage.codex { return isOn(.stats) && app.usage.showsCodex } else { return false }
-        case .clocks: return isOn(.worldClock) && !app.worldClock.zones.isEmpty
-        }
-    }
-
-    @ViewBuilder private func chip(for kind: StatusChip, at date: Date) -> some View {
-        switch kind {
-        case _ where !Self.shows(kind, app):
-            EmptyView()
-        case .timer:
-            chip("stopwatch-linear", Countdown.format(app.countdown.remaining(at: date)), tint: .orange, opens: .timer)
-        case .shelf:
-            chip(nil, app.shelf.files.count == 1 ? "1 file" : "\(app.shelf.files.count) files", opens: .shelf)
-        case .clipboard:
-            chip(nil, "\(app.clipboard.entries.count) copied", opens: .clipboard)
-        case .battery:
-            let battery = app.stats.battery!
-            chip(battery.onPower ? "battery-charge-linear" : "battery-full-linear", "\(battery.percent)%", opens: .stats)
-        case .cpu:
-            chip("cpu-linear", "\(Int((app.stats.cpu! * 100).rounded()))%", opens: .stats)
-        case .claude:
-            if case .limit(let limit) = app.usage.claude {
-                chip(nil, "Claude \(Int(limit.percent.rounded()))%", warn: limit.percent >= 90, opens: .stats)
-            }
-        case .codex:
-            if case .limit(let limit) = app.usage.codex {
-                chip(nil, "Codex \(Int(limit.percent.rounded()))%", warn: limit.percent >= 90, opens: .stats)
-            }
-        case .clocks:
-            // Each city is its own chip, so the row can keep the first ones when space runs out.
-            ForEach(app.worldClock.zones, id: \.self) { zone in
-                Chip(symbol: nil, caption: WorldClock.city(zone),
-                     text: WorldClock.time(zone, at: date), tint: Palette.ash, action: nil)
-            }
-        }
-    }
-
-    private func isOn(_ tool: Tool) -> Bool { app.preferences.isOn(tool) }
-
-    /// Only bare numbers, like a battery level, need an icon to say what they are.
-    private func chip(_ symbol: String?, _ text: String, tint: Color = Palette.ash, warn: Bool = false, opens tool: Tool) -> some View {
-        Chip(symbol: symbol, text: text, tint: warn ? Palette.warning : tint, warn: warn) { open(tool) }
+        .frame(height: 18)
     }
 }
 
-private struct Chip: View {
-    let symbol: String?
-    /// A quieter word before the value, like a city before its time.
-    var caption: String?
+private struct Notice: View {
+    let symbol: String
     let text: String
     let tint: Color
-    var warn = false
-    /// Nil for read-only chips like the clocks.
-    let action: (() -> Void)?
+    let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
-        if let action {
-            Button(action: action) { label }
-                .buttonStyle(PressStyle())
-                .onHover { hovering = $0 }
-                .animation(Motion.ease(0.15), value: hovering)
-        } else {
-            label
-        }
-    }
-
-    private var label: some View {
-        HStack(spacing: 4) {
-            if let symbol { Icon(name: symbol, size: 12).foregroundStyle(tint) }
-            if let caption { Text(caption).fontWeight(.medium).foregroundStyle(Palette.ash) }
-            Text(text).foregroundStyle(warn ? Palette.warning : hovering ? Palette.paper : Palette.graphite)
-        }
-        .font(Typeface.value)
-        .lineLimit(1)
-        .fixedSize() // never truncated; the row drops whole chips instead
-        .contentShape(Rectangle())
-    }
-}
-
-/// A row that keeps its children at full size in order, and leaves out any child that no longer
-/// fits (trying the smaller ones after it), so nothing is cut off mid-word.
-struct PriorityRow: SwiftUI.Layout { // SwiftUI's, not the persona Layout
-    var spacing: CGFloat = 12
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        let natural = sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(0, sizes.count - 1))
-        return CGSize(width: proposal.width ?? natural, height: sizes.map(\.height).max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x + size.width <= bounds.maxX + 0.5 {
-                subview.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            } else {
-                // Off to the side, out of the clipped row.
-                subview.place(at: CGPoint(x: bounds.maxX + 10_000, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Icon(name: symbol, size: 13)
+                Text(text)
             }
+            .font(Typeface.value)
+            .foregroundStyle(hovering ? Palette.paper : tint)
+            .fixedSize()
+            .contentShape(Rectangle())
         }
-    }
-}
-
-/// Pick where sound plays, as a native menu (it can extend past the island's edge).
-private struct OutputMenu: View {
-    let outputs: AudioOutputs
-
-    var body: some View {
-        Menu {
-            ForEach(outputs.devices) { device in
-                Button {
-                    outputs.select(device)
-                } label: {
-                    if device.id == outputs.current { Label(device.name, systemImage: "checkmark") } else { Text(device.name) }
-                }
-            }
-        } label: {
-            Icon(name: "speaker-minimalistic-linear", size: 15)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain) // keeps our colour; the borderless menu style draws the icon in its own
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .frame(width: 28, height: 28)
-        .foregroundStyle(Palette.graphite)
-        .help("Choose where sound plays")
-        .accessibilityLabel("Audio output")
+        .buttonStyle(PressStyle())
+        .onHover { hovering = $0 }
+        .animation(Motion.ease(0.15), value: hovering)
     }
 }

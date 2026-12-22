@@ -187,7 +187,7 @@ extension Meter {
         }
     }
 
-    private static func until(_ date: Date) -> String {
+    static func until(_ date: Date) -> String {
         let minutes = max(0, Int(date.timeIntervalSinceNow / 60))
         if minutes >= 1440 { return "\(minutes / 1440)d \(minutes % 1440 / 60)h" }
         if minutes >= 60 { return "\(minutes / 60)h \(minutes % 60)m" }

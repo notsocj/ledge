@@ -63,6 +63,5 @@ import Testing
     #expect(designer.tabOrder.prefix(2) == [.home, .colorPicker])
     let professional = Layout.merging([.professional])
     #expect(professional.tools.isSuperset(of: [.meetingAlerts, .micMute, .worldClock]))
-    #expect(professional.chips.first == .clocks)
     #expect(!Layout.standard.tabOrder.contains(.colorPicker) && Layout.standard.tabOrder.count <= Layout.maxTabs)
 }

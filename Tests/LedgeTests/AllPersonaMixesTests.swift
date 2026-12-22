@@ -25,7 +25,6 @@ private let mixes: [[Persona]] = {
         #expect(layout.tools.isSuperset(of: Persona.basics), "\(label): everyone gets the basics")
         #expect(layout.tools == Set(Persona.basics + personas.flatMap(\.ranking)), "\(label): exactly the tools its personas want")
         #expect(!layout.homeWidgets.isEmpty && Set(layout.homeWidgets.map { "\($0)" }).count == layout.homeWidgets.count, "\(label): Home has widgets, none twice")
-        #expect(Set(layout.chips.map { "\($0)" }).count == layout.chips.count, "\(label): no status chip twice")
         #expect(layout.closedOrder == personas[0].closedOrder, "\(label): the first pick decides the closed notch")
     }
 }

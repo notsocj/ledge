@@ -55,6 +55,7 @@ struct MediaTab: View {
 struct ArtworkButton: View {
     let nowPlaying: NowPlaying
     let size: CGFloat
+    var radius: CGFloat = 18
     let label: String
     /// Off where the cover sits right under the hardware notch, which would cut a hole in the glow.
     var glows = true
@@ -64,7 +65,7 @@ struct ArtworkButton: View {
     var body: some View {
         Button(action: action) {
             ZStack(alignment: .bottomTrailing) {
-                Artwork(image: nowPlaying.artwork, size: size, radius: 18)
+                Artwork(image: nowPlaying.artwork, size: size, radius: radius)
                     .overlay {
                         if nowPlaying.artwork == nil {
                             Icon(name: "music-note-linear", size: 28).foregroundStyle(Palette.ash)

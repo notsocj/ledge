@@ -62,17 +62,6 @@ enum Persona: String, CaseIterable, Identifiable {
         }
     }
 
-    var chips: [StatusChip] {
-        switch self {
-        case .developer: [.claude, .codex, .cpu, .clipboard, .shelf, .timer, .battery]
-        case .designer: [.shelf, .clipboard, .battery, .timer]
-        case .creator: [.timer, .shelf, .cpu, .battery]
-        case .student: [.timer, .battery, .shelf]
-        case .professional: [.clocks, .timer, .clipboard, .battery, .shelf]
-        case .essentials: [.timer, .shelf, .clipboard, .battery]
-        }
-    }
-
     /// Which of these leads beside the closed notch. A waiting agent and a meeting about to start come before both.
     var closedOrder: [ClosedActivity] {
         switch self {
@@ -83,7 +72,6 @@ enum Persona: String, CaseIterable, Identifiable {
 }
 
 enum HomeWidget: Equatable { case media, week }
-enum StatusChip: CaseIterable, Equatable { case timer, shelf, clipboard, battery, cpu, claude, codex, clocks }
 enum ClosedActivity: Equatable {
     case agent, meeting, timer, media
 
@@ -101,12 +89,11 @@ struct Layout: Equatable {
     var tools: Set<Tool>
     var tabOrder: [Tool]
     var homeWidgets: [HomeWidget]
-    var chips: [StatusChip]
     var closedOrder: [ClosedActivity]
 
     /// Before anyone picks a persona: the original tools, with optional companions excluded.
     static let standard = Layout(tools: Set(Tool.allCases).subtracting([.f1]), tabOrder: Tool.tabs.filter { $0 != .colorPicker && $0 != .ports && $0 != .f1 }, homeWidgets: [.media, .week],
-                                 chips: StatusChip.allCases, closedOrder: [.timer, .media])
+                                 closedOrder: [.timer, .media])
 
     /// Several personas merge: a tool is on if any of them wants it, and ranks as high as the persona
     /// that cares most about it. The first persona picked breaks ties and decides Home and the notch.
@@ -126,8 +113,6 @@ struct Layout: Equatable {
         let tabRankings = rankings.map { $0.filter(Tool.tabs.contains) }
         let tabs = [Tool.home] + ordered(Tool.tabs.filter { $0 != .home && tools.contains($0) }, by: tabRankings)
         let widgets = personas.flatMap(\.homeWidgets).reduce(into: [HomeWidget]()) { if !$0.contains($1) { $0.append($1) } }
-        let chipLists = personas.map(\.chips)
-        let chips = ordered(StatusChip.allCases.filter { chip in chipLists.contains { $0.contains(chip) } }, by: chipLists)
-        return Layout(tools: tools, tabOrder: Array(tabs.prefix(maxTabs)), homeWidgets: widgets, chips: chips, closedOrder: primary.closedOrder)
+        return Layout(tools: tools, tabOrder: Array(tabs.prefix(maxTabs)), homeWidgets: widgets, closedOrder: primary.closedOrder)
     }
 }

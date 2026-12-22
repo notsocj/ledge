@@ -15,6 +15,7 @@ struct LedgeApp: App {
     var body: some Scene {
         MenuBarExtra(isInserted: .constant(!Self.isPreview)) {
             if !Self.isPreview {
+                if let app = delegate.notch { ActionsMenu(app: app) }
                 SettingsLink { Text("Settings…") }
                     .keyboardShortcut(",")
                 Button("Preview notification") { NotificationCenter.default.post(name: .previewNotification, object: nil) }
@@ -43,9 +44,41 @@ struct LedgeApp: App {
     }
 }
 
-@MainActor
+/// The things you do rather than look at, for the tools that are on.
+private struct ActionsMenu: View {
+    let app: NotchController
+
+    var body: some View {
+        let isOn = app.preferences.isOn
+        if isOn(.micMute) {
+            Button(app.microphone.isMuted ? "Unmute Microphone" : "Mute Microphone") { app.microphone.toggle() }
+                .keyboardShortcut("m", modifiers: [.control, .option])
+        }
+        if isOn(.keepAwake) {
+            Toggle("Keep Mac Awake", isOn: Binding { app.keepAwake.isOn } set: { $0 ? app.keepAwake.on() : app.keepAwake.off() })
+        }
+        if isOn(.screenshot) {
+            Button("Take Screenshot") { app.takeScreenshot() }
+                .keyboardShortcut("s", modifiers: [.control, .option])
+        }
+        if isOn(.colorPicker) {
+            Button("Pick a Color") { app.pickColor() }
+                .keyboardShortcut("p", modifiers: [.control, .option])
+        }
+        if isOn(.audioOutput) {
+            Menu("Sound Output") {
+                ForEach(app.audioOutputs.devices) { device in
+                    Toggle(device.name, isOn: Binding { device.id == app.audioOutputs.current } set: { _ in app.audioOutputs.select(device) })
+                }
+            }
+        }
+        if [.micMute, .keepAwake, .screenshot, .colorPicker, .audioOutput].contains(where: isOn) { Divider() }
+    }
+}
+
+@Observable @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var notch: NotchController?
+    fileprivate private(set) var notch: NotchController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !NotificationPreview.startIfRequested(), !HomeMusicPreview.startIfRequested(), !F1Preview.startIfRequested() else { return }

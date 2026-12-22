@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Up to three cities' times, shown in Home's status row. Chosen in Settings.
+/// Up to three cities' times, shown under the week on Home. Chosen in Settings.
 @Observable @MainActor
 final class WorldClock {
     static let shared = WorldClock()

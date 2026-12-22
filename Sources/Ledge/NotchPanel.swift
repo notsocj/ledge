@@ -373,7 +373,7 @@ final class NotchController {
             }
         case .meetingAlerts: on && Snapshots.folder == nil ? meetingAlerts.start() : meetingAlerts.stop()
         case .inUse: on && Snapshots.folder == nil ? inUse.start() : inUse.stop()
-        case .audioOutput: if on { audioOutputs.refresh() }
+        case .audioOutput: on ? audioOutputs.start() : audioOutputs.stop()
         case .ports, .agentAlerts: break // ports scan while their tab is open; agent links arrive by URL
         case .home, .shelf, .calendar, .timer, .notes, .stats, .menuBarHider, .worldClock: break // nothing to start or stop
         }
