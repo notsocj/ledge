@@ -72,27 +72,22 @@ struct HomeWidgets: View {
                             .frame(maxWidth: .infinity, alignment: edge)
                             .entrance(index, shown)
                     case .week:
-                        HStack(spacing: 12) {
-                            if index > 0 { claudeTile }
-                            NextUp(agenda: agenda, day: selected, showsWeek: showsWeek, toggleWeek: toggleWeek)
-                            if index == 0 { claudeTile }
-                        }
-                        .frame(maxWidth: widgets.count == 1 ? .infinity : 244, alignment: edge)
-                        .entrance(index, shown)
+                        NextUp(agenda: agenda, day: selected, showsWeek: showsWeek, toggleWeek: toggleWeek)
+                            .frame(maxWidth: widgets.count == 1 ? .infinity : claude == nil ? 244 : 186, alignment: edge)
+                            .entrance(index, shown)
                     }
                 }
-                if !widgets.contains(.week) {
-                    HStack(spacing: 16) {
-                        claudeTile
-                        if nowPlaying.hasTrack { // the calendar's side is free, so the song's progress goes there
-                            TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                                ProgressRow(time: nowPlaying.position(at: context.date), duration: nowPlaying.duration,
-                                            accent: Color(nsColor: nowPlaying.accent))
-                            }
-                            .frame(width: 130)
-                        }
+                if !widgets.contains(.week), nowPlaying.hasTrack { // the calendar's side is free, so the song's progress goes there
+                    TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                        ProgressRow(time: nowPlaying.position(at: context.date), duration: nowPlaying.duration,
+                                    accent: Color(nsColor: nowPlaying.accent))
                     }
+                    .frame(width: 130)
                     .entrance(1, shown)
+                }
+                // Always last, at the edge, so it's in the same spot whatever else Home shows.
+                if let claude {
+                    ClaudeTile(limit: claude) { open(.stats) }.entrance(widgets.count, shown)
                 }
             }
             .frame(height: MediaWidget.artworkSize)
@@ -100,10 +95,6 @@ struct HomeWidgets: View {
                 WeekStrip(agenda: agenda, clocks: clocks, selected: $selected).transition(.opacity)
             }
         }
-    }
-
-    @ViewBuilder private var claudeTile: some View {
-        if let claude { ClaudeTile(limit: claude) { open(.stats) } }
     }
 
     private func toggleWeek() {
