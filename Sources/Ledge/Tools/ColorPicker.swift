@@ -25,6 +25,8 @@ final class ColorPicker {
         }
     }
 
+    func showDemo(_ colors: [String]) { self.colors = colors } // not saved
+
     func remember(_ hex: String) {
         colors.removeAll { $0 == hex }
         colors.insert(hex, at: 0)

@@ -69,7 +69,7 @@ releasing it, is in [windows/README.md](windows/README.md).
 
 ## How it works
 
-<img src="docs/readme/moments.png" width="100%" alt="Three states of the island: closed in the notch with what's playing; a meeting alert sliding out beside the notch; and open on Home with music, the week's calendar and a status row">
+<img src="docs/readme/moments.png" width="100%" alt="Three states of the island: closed in the notch with music on one side and a timer on the other; a meeting alert growing out of the notch; and open on Home with music, the week's calendar and a status row">
 
 ## What you do decides what you get
 
@@ -86,7 +86,7 @@ decides Home. Change it any time in Settings, where every tool can also be switc
 
 <table>
   <tr>
-    <td width="50%"><img src="site/assets/tab-music.png" alt="Music tab with synced lyrics"><br><b>Now playing</b>, with synced lyrics</td>
+    <td width="50%"><img src="site/assets/tab-music.png" alt="Music tab with synced lyrics"><br><b>Now playing</b>, from any app or only Spotify, with synced lyrics</td>
     <td width="50%"><img src="site/assets/tab-stats.png" alt="Stats tab"><br><b>Stats</b>: CPU, memory, network, battery, Claude and Codex limits</td>
   </tr>
   <tr>
@@ -244,7 +244,8 @@ and the calendar entitlement in `Ledge.entitlements`.
 Render with `npx remotion render <id> out/<name>.mp4`; the README loop is
 `npx remotion render ReadmeLoop ../docs/readme/ledge.gif --codec gif --every-nth-frame 2`, and the stills
 `npx remotion still ReadmeMoments ../docs/readme/moments.png` (same for `ReadmePersonas`). The island
-images in `video/public/img` are copies of `site/assets`, made with `--snapshot`.
+images in `video/public/img/readme` are made with `--snapshot` and cropped with `site/crop.swift`; the two
+videos keep the older design's images in `video/public/img`.
 
 ## Contributing
 

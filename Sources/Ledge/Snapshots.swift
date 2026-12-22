@@ -54,6 +54,9 @@ enum Snapshots {
         app.nowPlaying.showDemo(title: "Afterglow", artist: "Northbound", album: "Long Way Home", artwork: demoArtwork(), duration: 214, elapsed: 5)
         app.usage.showDemo(claude: Limit(percent: 42, resetsAt: .now.addingTimeInterval(3 * 3600 + 20 * 60)),
                            codex: Limit(percent: 18, resetsAt: .now.addingTimeInterval(4 * 86_400 + 6 * 3600)))
+        app.agenda.showDemo(["Design review", "Launch plan"])
+        app.ports.showDemo([.init(port: 3000, pid: 0, command: "node"), .init(port: 5173, pid: 0, command: "node"), .init(port: 8000, pid: 0, command: "Python")])
+        app.colorPicker.showDemo(["#FF8A3D", "#863D78", "#211F4D", "#FFDB9E", "#43689A", "#A3BBDC"])
         try? await Task.sleep(for: .seconds(4)) // usage limits load
         app.stats.sample()
         try? await Task.sleep(for: .seconds(1))

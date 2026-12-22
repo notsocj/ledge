@@ -98,7 +98,7 @@ h1 .rise { display: inline-block; }
 
 .stage { width: min(900px, 100% - 32px); margin: 56px auto 0; position: relative; }
 .screen {
-  position: relative; aspect-ratio: 900 / 250;
+  position: relative; aspect-ratio: 900 / 290;
   border-radius: 22px 22px 0 0;
   background:
     linear-gradient(180deg, rgba(7, 14, 26, 0.0), rgba(7, 14, 26, 0.35)),
@@ -107,7 +107,7 @@ h1 .rise { display: inline-block; }
   overflow: hidden;
 }
 .menubar {
-  position: absolute; inset: 0 0 auto 0; height: 12.8%; /* 32pt of a 250pt-tall slice */
+  position: absolute; inset: 0 0 auto 0; height: 11%; /* 32pt of a 290pt-tall slice */
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 2.4%;
   background: rgba(10, 18, 32, 0.38);
@@ -118,30 +118,30 @@ h1 .rise { display: inline-block; }
 .menubar .left, .menubar .right { display: flex; gap: 1.8em; align-items: center; }
 .menubar .right img { width: 1.35em; height: 1.35em; filter: invert(1); opacity: 0.9; }
 
-/* The island. Everything is a share of the 559pt-wide open render, so it scales with the screen. */
+/* The island. Everything is a share of the 556pt-wide open render, so it scales with the screen. */
 .island {
   position: absolute; top: 0; left: 50%; translate: -50% 0;
-  width: 62.1%; /* 559 / 900 */
+  width: 61.8%; /* 556 / 900 */
 }
 .island .open {
   width: 100%;
-  clip-path: inset(0 25.58% 82.12% 25.58% round 0 0 10px 10px); /* the closed island: 273 x 32 of 559 x 179 */
+  clip-path: inset(0 25.63% 86.83% 25.63% round 0 0 10px 10px); /* the closed island: 271 x 32 of 556 x 243 */
   transition: clip-path 520ms var(--ease-island);
 }
 .island .closed {
-  position: absolute; top: 0; left: 25.58%; width: 48.84%;
+  position: absolute; top: 0; left: 25.63%; width: 48.74%;
   transition: opacity 140ms ease 60ms;
 }
 .island.is-open .open { clip-path: inset(0 0 0 0 round 0 0 30px 30px); }
 .island.is-open .closed, .island.is-banner .closed { opacity: 0; transition-delay: 0ms; }
-/* An alert grows sideways out of the notch: it starts exactly the width of the closed island (273 of 433). */
+/* An alert grows out of the notch: it starts exactly the size of the closed island (271 x 32 of 364 x 102). */
 .island .banner {
-  position: absolute; top: 0; left: 11.27%; width: 77.46%; /* 433 / 559, centred */
-  opacity: 0; clip-path: inset(0 18.48% 0 18.48% round 0 0 10px 10px);
+  position: absolute; top: 0; left: 17.27%; width: 65.47%; /* 364 / 556, centred */
+  opacity: 0; clip-path: inset(0 12.77% 68.63% 12.77% round 0 0 10px 10px);
   transition: clip-path 520ms var(--ease-island), opacity 140ms ease;
 }
-.island.is-banner .banner { opacity: 1; clip-path: inset(0 0 0 0 round 0 0 12px 12px); }
-.hotspot { position: absolute; top: 0; left: 24%; width: 52%; height: 22%; cursor: pointer; }
+.island.is-banner .banner { opacity: 1; clip-path: inset(0); } /* the picture has its own corners and shadow */
+.hotspot { position: absolute; top: 0; left: 24%; width: 52%; height: 17%; cursor: pointer; }
 .hint { text-align: center; color: var(--ash); font-size: 13px; margin-top: 18px; transition: opacity 300ms ease; }
 
 /* Sections */
@@ -195,10 +195,10 @@ section { width: var(--page); margin: 0 auto; padding: 120px 0 0; }
   border: 1px solid var(--rail);
 }
 .moment .bar { position: relative; display: grid; justify-items: center; padding-bottom: 26px; background: rgba(8, 14, 26, 0.28); }
-.moment .bar img { width: 88%; max-width: 433px; height: auto; } /* banners shrink to their card, pinned to the top like on screen */
+.moment .bar img { width: 88%; max-width: 364px; height: auto; } /* banners shrink to their card, pinned to the top like on screen */
 /* Each card's alert grows out of the notch as the card arrives, the way it does on screen. */
-.moment .bar img { clip-path: inset(0 32% 0 32% round 0 0 10px 10px); transition: clip-path 620ms var(--ease-island) calc(240ms + var(--i, 0) * 70ms); }
-.moment.is-in .bar img { clip-path: inset(0 0 0 0 round 0 0 12px 12px); }
+.moment .bar img { clip-path: inset(0 24.6% 68.63% 24.6% round 0 0 10px 10px); transition: clip-path 620ms var(--ease-island) calc(240ms + var(--i, 0) * 70ms); }
+.moment.is-in .bar img { clip-path: inset(0); }
 .moment p { padding: 16px 18px 18px; color: var(--mist); font-size: 15px; }
 .moment strong { color: var(--cream); font-weight: 650; display: block; margin-bottom: 2px; }
 
@@ -224,11 +224,11 @@ section { width: var(--page); margin: 0 auto; padding: 120px 0 0; }
 .agent-banners { display: grid; justify-items: center; }
 /* One notch, two agents: the banners share a spot and take turns. */
 .agent-banners img {
-  grid-area: 1 / 1; width: min(433px, 100%); height: auto;
-  opacity: 0; clip-path: inset(0 32% 0 32% round 0 0 10px 10px);
+  grid-area: 1 / 1; width: min(364px, 100%); height: auto;
+  opacity: 0; clip-path: inset(0 24.6% 68.63% 24.6% round 0 0 10px 10px);
   transition: clip-path 520ms var(--ease-island), opacity 160ms ease;
 }
-.agent-banners img.is-shown { opacity: 1; clip-path: inset(0 0 0 0 round 0 0 12px 12px); }
+.agent-banners img.is-shown { opacity: 1; clip-path: inset(0); }
 .agent-copy { display: grid; gap: 14px; }
 .agent-copy p { color: var(--mist); }
 
@@ -335,7 +335,6 @@ footer .credits a { color: var(--mist); }
   .keys { grid-template-columns: 1fr; }
   .agents { padding: 32px 22px; }
   section { padding-top: 88px; }
-  .moment .bar img { transform: scale(0.9); }
 }
 
 /* Privacy page */

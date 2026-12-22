@@ -15,7 +15,10 @@ final class Ports {
 
     private(set) var listeners: [Listener] = []
 
+    func showDemo(_ listeners: [Listener]) { self.listeners = listeners }
+
     func refresh() async {
+        guard Snapshots.folder == nil else { return } // pictures show demo servers, not what this Mac is running
         let found = await Task.detached { Self.parse(Self.lsof()).filter(Self.isYours) }.value
         if found != listeners { listeners = found }
     }

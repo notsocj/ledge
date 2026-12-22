@@ -13,7 +13,7 @@ final class WorldClock {
     }
 
     private init() {
-        zones = UserDefaults.standard.stringArray(forKey: "worldClock") ?? Self.defaults
+        zones = Snapshots.folder != nil ? Self.defaults : UserDefaults.standard.stringArray(forKey: "worldClock") ?? Self.defaults
     }
 
     /// "America/Los_Angeles" -> "Los Angeles".

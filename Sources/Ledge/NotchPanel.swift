@@ -371,7 +371,7 @@ final class NotchController {
                 microphone.stop()
                 HotKeys.unregister(12)
             }
-        case .meetingAlerts: on ? meetingAlerts.start() : meetingAlerts.stop()
+        case .meetingAlerts: on && Snapshots.folder == nil ? meetingAlerts.start() : meetingAlerts.stop()
         case .inUse: on && Snapshots.folder == nil ? inUse.start() : inUse.stop()
         case .audioOutput: if on { audioOutputs.refresh() }
         case .ports, .agentAlerts: break // ports scan while their tab is open; agent links arrive by URL
