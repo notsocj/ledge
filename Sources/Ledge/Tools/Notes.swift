@@ -39,21 +39,17 @@ struct NotesView: View {
 
     var body: some View {
         TextEditor(text: $notes.text)
-            .font(.system(size: 13))
+            .font(.system(size: 13, design: .rounded))
             .foregroundStyle(Palette.paper)
             .scrollContentBackground(.hidden)
             .scrollIndicators(.never)
             .frame(height: 112)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(Palette.well))
+            .padding(.horizontal, -5) // the editor insets its own text by 5
             .overlay(alignment: .topLeading) {
                 if notes.text.isEmpty {
                     Text("Jot something down")
-                        .font(.system(size: 13))
+                        .font(.system(size: 13, design: .rounded))
                         .foregroundStyle(Palette.ash)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 10)
                         .allowsHitTesting(false)
                 }
             }

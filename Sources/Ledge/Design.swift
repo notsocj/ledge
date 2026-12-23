@@ -9,8 +9,8 @@ enum Palette {
     static let ash = Color.white.opacity(0.46)
     /// Fills for controls and selections.
     static let rail = Color.white.opacity(0.14)
-    /// A quieter surface for wells like the notes field.
-    static let well = Color.white.opacity(0.07)
+    /// The faintest fill: a row under the pointer, and the tiles in Stats.
+    static let well = Color.white.opacity(0.08)
     static let warning = Color(nsColor: .systemOrange) // a usage limit is nearly spent
     static let live = Color(nsColor: .systemGreen) // something running right now
     // Notification accents are quiet on black; the bright badge anchors the capsule at a glance.
@@ -20,12 +20,13 @@ enum Palette {
     static let notificationAmber = Color(red: 0.94, green: 0.80, blue: 0.53)
 }
 
-/// Corner radii nest: a shape inside the island is rounder the closer it sits to the island's own
-/// 32pt corner, so curves run parallel instead of fighting.
+/// Corner radii nest: the island's corner is 34pt, a tile sits 10pt inside it, and what a tile holds
+/// sits 10pt inside that, so every curve runs parallel to the one around it.
 enum Radius {
-    static let control: CGFloat = 8
-    static let card: CGFloat = 12
-    static let well: CGFloat = 16
+    static let island: CGFloat = 34
+    static let tile: CGFloat = 24
+    static let inner: CGFloat = 14
+    static let control: CGFloat = 10
 }
 
 enum Motion {
@@ -47,6 +48,24 @@ enum Motion {
     static func ease(_ duration: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: duration) }
 }
 
+extension View {
+    /// The box behind each reading in Stats. Everywhere else content sits straight on the black.
+    func tile(radius: CGFloat = Radius.tile) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Palette.well))
+    }
+
+    /// The cover's own colour, glowing softly around it. It fades out before the hardware notch, whose
+    /// black would otherwise show as a cut-out.
+    func artGlow(_ accent: Color?) -> some View {
+        background {
+            RadialGradient(colors: [(accent ?? .clear).opacity(0.42), .clear], center: .center, startRadius: 20, endRadius: 125)
+                .frame(width: 250, height: 250)
+                .animation(Motion.easeOut(0.25), value: accent)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 /// Digits roll to their new value as a countdown ticks; under Reduce Motion they just fade.
 struct RollingDigits<Value: Equatable>: ViewModifier {
     let value: Value
@@ -63,31 +82,31 @@ extension View {
     func rollingDigits<Value: Equatable>(_ value: Value) -> some View { modifier(RollingDigits(value: value)) }
 }
 
-/// The hardware notch's silhouette: straight sides, rounded bottom corners, and concave top corners
-/// that flare out into the screen edge. Both radii animate, so the island morphs instead of resizing.
+/// The hardware notch's silhouette: straight sides running square into the screen edge, and rounded
+/// bottom corners. The radius animates, so the island morphs instead of resizing.
 struct NotchShape: Shape {
-    var topRadius: CGFloat
     var bottomRadius: CGFloat
     var bend: CGFloat = 0
 
-    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
-        get { AnimatablePair(AnimatablePair(topRadius, bottomRadius), bend) }
-        set { (topRadius, bottomRadius, bend) = (newValue.first.first, newValue.first.second, newValue.second) }
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(bottomRadius, bend) }
+        set { (bottomRadius, bend) = (newValue.first, newValue.second) }
     }
 
     func path(in rect: CGRect) -> Path {
-        let t = topRadius, b = bottomRadius
+        let b = bottomRadius
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + t, y: rect.minY + t), control: CGPoint(x: rect.minX + t, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.minX + t, y: rect.maxY - b))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + t + b, y: rect.maxY), control: CGPoint(x: rect.minX + t, y: rect.maxY))
-        path.addCurve(to: CGPoint(x: rect.maxX - t - b, y: rect.maxY),
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - b))
+        let c = b * 0.4 // near-circular handles, so the corner runs parallel to the tiles inside it
+        path.addCurve(to: CGPoint(x: rect.minX + b, y: rect.maxY),
+                      control1: CGPoint(x: rect.minX, y: rect.maxY - c), control2: CGPoint(x: rect.minX + c, y: rect.maxY))
+        path.addCurve(to: CGPoint(x: rect.maxX - b, y: rect.maxY),
                       control1: CGPoint(x: rect.midX - b, y: rect.maxY + bend),
                       control2: CGPoint(x: rect.midX + b, y: rect.maxY + bend))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX - t, y: rect.maxY - b), control: CGPoint(x: rect.maxX - t, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.maxX - t, y: rect.minY + t))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.maxX - t, y: rect.minY))
+        path.addCurve(to: CGPoint(x: rect.maxX, y: rect.maxY - b),
+                      control1: CGPoint(x: rect.maxX - c, y: rect.maxY), control2: CGPoint(x: rect.maxX, y: rect.maxY - c))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         path.closeSubpath()
         return path
     }
@@ -148,20 +167,20 @@ struct Icon: View {
 }
 
 /// The type scale. Weight carries the hierarchy, so the line that matters reads first even at small
-/// sizes: bold for what something is, semibold for details you scan, medium for supporting text.
+/// sizes: semibold for what something is and the values you scan, medium for supporting text.
 enum Typeface {
-    static let display = Font.system(size: 40, weight: .bold).monospacedDigit()
-    static let heading = Font.system(size: 16, weight: .bold)
-    static let lyric = Font.system(size: 17, weight: .bold)
-    static let title = Font.system(size: 13, weight: .bold)
-    static let headline = Font.system(size: 12, weight: .semibold)
-    static let row = Font.system(size: 12, weight: .medium)
-    static let body = Font.system(size: 11, weight: .medium)
-    static let caption = Font.system(size: 10.5, weight: .medium)
-    static let label = Font.system(size: 11, weight: .bold)
-    static let value = Font.system(size: 11, weight: .semibold).monospacedDigit()
-    static let micro = Font.system(size: 9, weight: .bold)
-    static let wing = Font.system(size: 12, weight: .bold).monospacedDigit()
+    static let display = Font.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit()
+    static let heading = Font.system(size: 16, weight: .bold, design: .rounded)
+    static let lyric = Font.system(size: 17, weight: .semibold, design: .rounded)
+    static let title = Font.system(size: 14, weight: .semibold, design: .rounded)
+    static let headline = Font.system(size: 12, weight: .semibold, design: .rounded)
+    static let row = Font.system(size: 12, weight: .medium, design: .rounded)
+    static let body = Font.system(size: 11, weight: .medium, design: .rounded)
+    static let caption = Font.system(size: 10.5, weight: .medium, design: .rounded)
+    static let label = Font.system(size: 11, weight: .semibold, design: .rounded)
+    static let value = Font.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit()
+    static let micro = Font.system(size: 9, weight: .semibold, design: .rounded)
+    static let wing = Font.system(size: 12, weight: .bold, design: .rounded).monospacedDigit()
 }
 
 /// The one main action on a page: a white capsule.

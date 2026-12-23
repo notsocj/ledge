@@ -36,18 +36,21 @@ enum HomeMusicPreview {
                         artwork: artwork(), duration: 234, elapsed: 76)
         let empty = NowPlaying()
         let agenda = Agenda() // intentionally never refreshed: no access request or event lookup
-        let samples: [(String, String, NowPlaying, [HomeWidget])] = [
-            ("home-music", "Music beside your calendar", player, [.media, .week]),
-            ("calendar-first", "Calendar first", player, [.week, .media]),
-            ("music-only", "Music on its own", player, [.media]),
-            ("music-empty", "Before playback starts", empty, [.media, .week]),
+        let samples: [(String, String, NowPlaying, [HomeWidget], controls: Bool, week: Bool)] = [
+            ("home-music", "Music beside your calendar", player, [.media, .week], false, false),
+            ("home-controls", "Pointing at the song", player, [.media, .week], true, false),
+            ("home-week", "The week open", player, [.media, .week], false, true),
+            ("calendar-first", "Calendar first", player, [.week, .media], false, false),
+            ("music-only", "Music on its own", player, [.media], false, false),
+            ("music-empty", "Before playback starts", empty, [.media, .week], false, false),
         ]
-        for (name, title, nowPlaying, widgets) in samples {
+        for (name, title, nowPlaying, widgets, controls, week) in samples {
             let canvas = VStack(alignment: .leading, spacing: 18) {
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
                     .foregroundStyle(.black.opacity(0.7))
-                HomeWidgets(nowPlaying: nowPlaying, agenda: agenda, widgets: widgets, shown: true, open: { _ in })
+                HomeWidgets(nowPlaying: nowPlaying, agenda: agenda, widgets: widgets,
+                            claude: Limit(percent: 42, resetsAt: nil), clocks: WorldClock.defaults, showsControls: controls, showsWeek: week, open: { _ in })
                     .padding(24)
                     .frame(width: 560)
                     .background(.black, in: RoundedRectangle(cornerRadius: 28, style: .continuous))

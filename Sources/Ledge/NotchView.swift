@@ -4,7 +4,6 @@ struct NotchView: View {
     let app: NotchController
     @State private var lyrics: [LyricLine]? // nil while looking them up
     @State private var tabDirection: CGFloat = 1
-    @Namespace private var pill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var model: NotchModel { app.model }
@@ -22,6 +21,13 @@ struct NotchView: View {
         }
         .animation(reduceMotion || model.banner != nil ? nil : Motion.open, value: closedContent)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .task(id: model.expanded) {
+            // Lyrics and progress follow a seek made in Spotify; nothing is asked while the island is closed.
+            while model.expanded, nowPlaying.source == .spotify, !Task.isCancelled {
+                nowPlaying.refreshSpotify()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
         .task(id: nowPlaying.trackKey) {
             lyrics = nil
             guard nowPlaying.hasTrack else { return }
@@ -32,43 +38,42 @@ struct NotchView: View {
     }
 
     /// What the closed island shows beside the notch, most urgent first.
-    private enum Closed: Equatable {
-        case drop, micMuted, inUse, timer, media, f1, nothing
+    private struct Closed: Equatable {
+        enum Content: Equatable { case drop, micMuted, live([ClosedActivity]), f1, nothing }
+        var content: Content
+        /// Green while a camera is on, orange for the microphone: the colours macOS uses for the same thing.
+        var dot: Color?
     }
 
     private var closedContent: Closed {
-        if model.fileDrag != nil { return .drop } // a file on its way: say where it can go
+        if model.fileDrag != nil { return Closed(content: .drop) } // a file on its way: say where it can go
         // A muted mic outranks everything: it's what you need to know before you speak.
-        if app.preferences.isOn(.micMute), app.microphone.isMuted { return .micMuted }
-        if app.preferences.isOn(.inUse), app.inUse.any { return .inUse }
-        for activity in app.preferences.layout.closedOrder {
-            switch activity {
-            case .timer where app.preferences.isOn(.timer) && app.countdown.isActive: return .timer
-            case .media where app.preferences.isOn(.media) && nowPlaying.hasTrack: return .media
-            default: continue
-            }
-        }
-        if app.showsF1Compact { return .f1 }
-        return .nothing
+        if app.preferences.isOn(.micMute), app.microphone.isMuted { return Closed(content: .micMuted) }
+        let live = ClosedActivity.sides(app.closedActivities)
+        let dot: Color? = !app.preferences.isOn(.inUse) ? nil : app.inUse.camera ? .green : app.inUse.microphone ? .orange : nil
+        return Closed(content: !live.isEmpty ? .live(live) : app.showsF1Compact ? .f1 : .nothing, dot: dot)
     }
 
     private var shapeSize: CGSize {
-        let wing: CGFloat = switch closedContent {
-        case .drop: 104
-        case .inUse: 64
-        case .micMuted: 64
-        case .timer: 64
-        case .media: 44
+        let closed = closedContent
+        var wing: CGFloat = switch closed.content {
+        case .drop: 98
+        case .micMuted: 58
+        case .live([.agent]): 82
+        case .live([.media]): 38
+        case .live(let live): live.count == 2 && live.contains(.meeting) ? 70 : 58
         case .f1: F1CompactView.wingWidth(for: app.f1)
         case .nothing: 0
         }
+        if closed.dot != nil { wing += wing == 0 ? 22 : 13 }
         return CGSize(width: model.notchSize.width + wing * 2, height: model.notchSize.height)
     }
 
     // MARK: Closed
 
     @ViewBuilder private var closed: some View {
-        switch closedContent {
+        let closed = closedContent
+        switch closed.content {
         case .drop:
             Wings(height: model.notchSize.height) {
                 DropHint()
@@ -83,41 +88,78 @@ struct NotchView: View {
                 Text("Muted").foregroundStyle(.red)
             }
             .accessibilityLabel("Microphone muted")
-        case .inUse:
-            // Green for camera, orange for microphone: the colours macOS uses for the same thing.
-            Wings(height: model.notchSize.height) {
-                HStack(spacing: 6) {
-                    if app.inUse.camera { Icon(name: "videocamera-linear", size: 15).foregroundStyle(.green) }
-                    if app.inUse.microphone { MicIcon(muted: false, size: 15).foregroundStyle(.orange) }
-                }
+        case .live(let live):
+            // Alone, an activity spans the notch: what it is, then its value. Two take a side each.
+            Wings(height: model.notchSize.height, dot: closed.dot) {
+                if live.count == 1 { mark(live[0]) } else { compact(live[0]) }
             } trailing: {
-                Text(app.inUse.camera ? "Live" : "Mic on").foregroundStyle(app.inUse.camera ? .green : .orange)
+                if live.count == 1 { value(live[0]) } else { compact(live[1]) }
             }
-            .accessibilityLabel(app.inUse.camera ? "Camera in use" : "Microphone in use")
-        case .timer:
-            Wings(height: model.notchSize.height) {
-                let onBreak = app.countdown.focus?.onBreak == true
-                Icon(name: onBreak ? "leaf-linear" : "stopwatch-bold", size: 15).foregroundStyle(onBreak ? .green : .orange)
-            } trailing: {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let text = Countdown.format(app.countdown.remaining(at: context.date))
-                    Text(text).rollingDigits(text)
-                }
-            }
-        case .media:
-            Wings(height: model.notchSize.height) {
-                Artwork(image: nowPlaying.artwork, size: model.notchSize.height - 12, radius: 5)
-            } trailing: {
-                Icon(name: "soundwave-bold", size: 16)
-                    .foregroundStyle(Color(nsColor: nowPlaying.accent))
-                    .opacity(nowPlaying.isPlaying ? 1 : 0.5)
-                    .animation(Motion.ease(0.2), value: nowPlaying.isPlaying)
-                    .accessibilityLabel(nowPlaying.isPlaying ? "Playing" : "Paused")
-            }
-        case .nothing:
-            EmptyView()
         case .f1:
-            F1CompactView(companion: app.f1, height: model.notchSize.height)
+            F1CompactView(companion: app.f1, height: model.notchSize.height, dot: closed.dot)
+        case .nothing:
+            if closed.dot != nil { Wings(height: model.notchSize.height, dot: closed.dot) {} trailing: {} }
+        }
+    }
+
+    private var onBreak: Bool { app.countdown.focus?.onBreak == true }
+
+    @ViewBuilder private func mark(_ activity: ClosedActivity) -> some View {
+        switch activity {
+        case .agent:
+            let name = model.waitingAgents.last?.name ?? "Claude"
+            Icon(name: name == "Codex" ? "codex-logo" : "claude-logo", size: 16)
+                .accessibilityHidden(false)
+                .accessibilityLabel("\(name) needs you")
+        case .meeting:
+            Icon(name: "calendar-linear", size: 15).foregroundStyle(Palette.notificationIris)
+        case .timer:
+            Icon(name: onBreak ? "leaf-linear" : "stopwatch-bold", size: 15).foregroundStyle(onBreak ? .green : .orange)
+        case .media:
+            Artwork(image: nowPlaying.artwork, size: model.notchSize.height - 12, radius: 5)
+        }
+    }
+
+    @ViewBuilder private func value(_ activity: ClosedActivity) -> some View {
+        switch activity {
+        case .agent:
+            Text("Needs you").foregroundStyle(Palette.notificationIris).accessibilityHidden(true) // the mark says it
+        case .meeting:
+            ticking { max(0, app.meetingAlerts.next?.timeIntervalSince($0) ?? 0) }.accessibilityHint("Until your meeting")
+        case .timer:
+            ticking { app.countdown.remaining(at: $0) }
+        case .media:
+            Icon(name: "soundwave-bold", size: 16)
+                .foregroundStyle(Color(nsColor: nowPlaying.accent))
+                .opacity(nowPlaying.isPlaying ? 1 : 0.5)
+                .animation(Motion.ease(0.2), value: nowPlaying.isPlaying)
+                .accessibilityLabel(nowPlaying.isPlaying ? "Playing" : "Paused")
+        }
+    }
+
+    /// One side's worth of an activity, when another has the other side.
+    @ViewBuilder private func compact(_ activity: ClosedActivity) -> some View {
+        switch activity {
+        case .agent:
+            mark(.agent) // only ever here while it waits, so the logo says enough
+        case .meeting:
+            HStack(spacing: 4) {
+                mark(.meeting)
+                value(.meeting)
+            }
+        case .timer:
+            value(.timer).foregroundStyle(onBreak ? .green : .orange) // the colour stands in for its icon
+        case .media:
+            mark(.media)
+                .opacity(nowPlaying.isPlaying ? 1 : 0.5)
+                .animation(Motion.ease(0.2), value: nowPlaying.isPlaying)
+        }
+    }
+
+    private func ticking(_ remaining: @escaping (Date) -> TimeInterval) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let text = Countdown.format(remaining(context.date))
+            Text(text).rollingDigits(text)
         }
     }
 
@@ -128,12 +170,13 @@ struct NotchView: View {
             VStack(spacing: 0) {
                 OnboardingStrip(step: flow.step)
                     .frame(height: model.notchSize.height)
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, 8)
+                    .padding(.top, NotchModel.topMargin)
                 OnboardingView(app: app, flow: flow)
                     .fixedSize(horizontal: false, vertical: true)
                     .background { GeometryReader { Color.clear.preference(key: PageHeight.self, value: $0.size.height) } }
                     .padding(.top, NotchModel.contentInsets.top)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 10)
                     .padding(.bottom, NotchModel.contentInsets.bottom)
             }
             .frame(width: NotchModel.width, height: model.expandedSize.height, alignment: .top)
@@ -145,17 +188,22 @@ struct NotchView: View {
 
     private var tabbed: some View {
         VStack(spacing: 0) {
-            // Tab pills on both sides of the notch. One namespace, so the selection pill travels
-            // between them, passing behind the notch.
+            // Tabs on both sides of the notch.
             HStack(spacing: 0) {
-                TabPills(tabs: app.leftTabs, selection: model.tab, namespace: pill, select: select)
+                TabBar(tabs: app.leftTabs, selection: model.tab, select: select)
                 Spacer(minLength: model.notchSize.width + 16)
-                TabPills(tabs: app.rightTabs, selection: model.tab, namespace: pill, select: select)
+                HStack(spacing: 4) {
+                    TabBar(tabs: app.rightTabs, selection: model.tab, select: select)
+                    if app.preferences.isOn(.keepAwake) { AwakeToggle(keepAwake: app.keepAwake) }
+                }
             }
             .frame(height: model.notchSize.height)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 11) // lines the outer icons up with the content below
+            .padding(.top, NotchModel.topMargin)
 
             tabContent
+                // Stats has tiles, which carry their own margins; everything else needs room around it.
+                .padding(model.tab == .stats ? EdgeInsets() : EdgeInsets(top: 8, leading: 6, bottom: 10, trailing: 6))
                 .fixedSize(horizontal: false, vertical: true) // natural height, which sizes the island
                 .background { GeometryReader { Color.clear.preference(key: TabHeights.self, value: [model.tab: $0.size.height]) } }
                 .id(model.tab)
@@ -163,7 +211,7 @@ struct NotchView: View {
                     insertion: .opacity.combined(with: .offset(x: tabDirection * 10)), // from the side it was picked on
                     removal: .opacity.animation(Motion.easeOut(0.1))))
                 .padding(.top, NotchModel.contentInsets.top)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 10)
                 .padding(.bottom, NotchModel.contentInsets.bottom)
                 .frame(maxWidth: .infinity, alignment: .top)
         }
@@ -216,54 +264,39 @@ private struct TabHeights: PreferenceKey {
     }
 }
 
-/// Tabs as pills: the selected one shows its label, the rest shrink to icons so seven fit beside the notch.
-private struct TabPills: View {
+/// Tabs are icons only, so nothing shifts sideways when you switch; hovering names them.
+private struct TabBar: View {
     let tabs: [Tool]
     let selection: Tool
-    let namespace: Namespace.ID
     let select: (Tool) -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 4) {
             ForEach(tabs) { tab in
-                TabPill(tab: tab, selected: tab == selection, namespace: namespace) { select(tab) }
+                TabButton(tab: tab, selected: tab == selection) { select(tab) }
             }
         }
     }
 }
 
-private struct TabPill: View {
+private struct TabButton: View {
     let tab: Tool
     let selected: Bool
-    let namespace: Namespace.ID
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            Group {
                 if tab == .f1 {
-                    // Ledge's own F1 mark is the tab's icon and its name at once.
-                    F1Mark().frame(width: 26, height: 10)
+                    F1Mark().frame(width: 26, height: 10) // Ledge's own mark
                 } else {
-                    Icon(name: tab.symbol, size: 13)
-                }
-                if selected && tab != .f1 {
-                    Text(tab.shortTitle)
-                        .font(Typeface.label)
-                        .fixedSize()
-                        .transition(.opacity)
+                    Icon(name: tab.symbol, size: 15)
                 }
             }
-            .foregroundStyle(selected || hovering ? Palette.paper : Palette.ash)
-            .padding(.horizontal, selected ? 9 : 5)
-            .frame(minWidth: 23, minHeight: 22)
-            .background {
-                if selected {
-                    Capsule().fill(Palette.rail).matchedGeometryEffect(id: "pill", in: namespace)
-                }
-            }
-            .contentShape(Capsule())
+            .foregroundStyle(selected ? Palette.paper : hovering ? Palette.graphite : Palette.ash)
+            .frame(minWidth: 25, minHeight: 24)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .onHover { hovering = $0 }
@@ -271,6 +304,31 @@ private struct TabPill: View {
         .help(tab.title)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The one switch among the tabs: a filled white eye while your Mac is kept awake.
+private struct AwakeToggle: View {
+    let keepAwake: KeepAwake
+    @State private var hovering = false
+
+    var body: some View {
+        let on = keepAwake.isOn
+        Button { keepAwake.toggle() } label: {
+            Icon(name: on ? "eye-bold" : "eye-linear", size: 15)
+                .id(on)
+                .transition(.blurReplace)
+                .foregroundStyle(on ? Palette.paper : hovering ? Palette.graphite : Palette.ash)
+                .frame(minWidth: 25, minHeight: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .onHover { hovering = $0 }
+        .animation(Motion.ease(0.15), value: hovering)
+        .animation(Motion.easeOut(0.2), value: on)
+        .help(on ? "Keeping your Mac awake. Click to let it sleep." : "Keep your Mac awake")
+        .accessibilityLabel("Keep Mac awake")
+        .accessibilityAddTraits(on ? [.isToggle, .isSelected] : .isToggle)
     }
 }
 
@@ -305,6 +363,8 @@ struct MicIcon: View {
 /// Content on both sides of the physical notch while the island is closed.
 struct Wings<Leading: View, Trailing: View>: View {
     let height: CGFloat
+    /// The camera or microphone is on.
+    var dot: Color?
     @ViewBuilder let leading: Leading
     @ViewBuilder let trailing: Trailing
 
@@ -312,25 +372,30 @@ struct Wings<Leading: View, Trailing: View>: View {
         HStack {
             leading
             Spacer()
-            trailing
+            HStack(spacing: 7) {
+                trailing
+                if let dot {
+                    Circle().fill(dot).frame(width: 6, height: 6)
+                        .accessibilityLabel(dot == .green ? "Camera in use" : "Microphone in use")
+                }
+            }
         }
         .font(Typeface.wing)
         .foregroundStyle(Palette.paper)
         .lineLimit(1)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 8)
         .frame(height: height)
     }
 }
 
 /// A round icon button: faint circle on hover, a slight press-down, and symbol morphs on change.
-/// With `plate`, a dim circle shows even at rest, for toolbar buttons that should read as buttons.
+/// Something switched on turns solid white with a black icon, so on and off can't be confused.
 struct IconButton: View {
     let symbol: String
     let label: String
     var size: CGFloat = 15
     var box: CGFloat = 36
     var active = false
-    var plate = false
     let action: () -> Void
     @State private var hovering = false
 
@@ -340,14 +405,15 @@ struct IconButton: View {
                 .id(symbol)
                 .transition(.blurReplace) // play ⇄ pause and similar swaps blur into each other
                 .frame(width: box, height: box)
-                .background(Circle().fill(hovering || active ? Palette.rail : Palette.well).opacity(hovering || active || plate ? 1 : 0))
+                .background(Circle().fill(active ? Palette.paper : Palette.rail).opacity(hovering || active ? 1 : 0))
                 .contentShape(Circle())
         }
         .buttonStyle(PressStyle())
         // Big media controls are always white; small utility buttons stay quiet until used.
-        .foregroundStyle(active || hovering || box >= 30 ? Palette.paper : Palette.graphite)
+        .foregroundStyle(active ? .black : hovering || box > 30 ? Palette.paper : Palette.graphite)
         .onHover { hovering = $0 }
         .animation(Motion.ease(0.15), value: hovering)
+        .animation(Motion.easeOut(0.2), value: active)
         .animation(Motion.easeOut(0.2), value: symbol)
         .accessibilityLabel(label)
     }

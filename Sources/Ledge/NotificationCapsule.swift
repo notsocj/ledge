@@ -80,7 +80,7 @@ struct NotificationGeometry {
     var progress: CGFloat
 
     var notificationSize: CGSize {
-        CGSize(width: max(NotificationCapsule.width, notchSize.width + 28),
+        CGSize(width: max(NotificationCapsule.width, notchSize.width),
                height: notchSize.height + NotificationCapsule.height)
     }
 
@@ -127,7 +127,7 @@ private struct NotificationIslandPresentation<Content: View>: View, Animatable {
     var body: some View {
         let phase = min(1.08, max(0, progress))
         let corner = min(1, max(0, cornerProgress))
-        let surface = NotchShape(topRadius: 6 + 8 * corner, bottomRadius: 12 + 20 * corner,
+        let surface = NotchShape(bottomRadius: 12 + (Radius.island - 12) * corner,
                                  bend: expanded || !moves ? 0 : NotificationGeometry.bend(at: phase))
         let reveal = moves ? NotificationGeometry.contentReveal(at: phase) : 1
         ZStack(alignment: .top) {
@@ -156,7 +156,7 @@ private struct NotificationIslandPresentation<Content: View>: View, Animatable {
 
 /// Readable notification content only. Its parent is the one shared notch surface.
 struct NotificationCapsule: View {
-    static let width: CGFloat = 364
+    static let width: CGFloat = 336
     static let height: CGFloat = 64
     static let shadowSpace: CGFloat = 24
 
@@ -185,8 +185,8 @@ struct NotificationCapsule: View {
                         .overlay {
                             Capsule().fill(Palette.paper).scaleEffect(x: level, anchor: .leading)
                         }
-                        .frame(width: 124, height: 3)
-                        .padding(.vertical, 5)
+                        .frame(height: 5)
+                        .padding(.vertical, 4)
                         .accessibilityHidden(true)
                 } else {
                     Text(content.detail)
@@ -198,23 +198,41 @@ struct NotificationCapsule: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
 
+            if case .song(_, _, _, let accent) = banner {
+                Icon(name: "soundwave-bold", size: 20).foregroundStyle(Color(nsColor: accent))
+            }
             if !content.status.isEmpty {
                 Text(content.status)
                     .font(Typeface.headline.monospacedDigit())
                     .foregroundStyle(content.tone.color)
                     .lineLimit(1)
                     .fixedSize()
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Capsule().fill(content.tone.color.opacity(0.15)))
                     .layoutPriority(1)
             }
         }
-        .padding(.leading, 24)
-        .padding(.trailing, 26)
+        .padding(.leading, 10)
+        .padding(.trailing, 12)
         .frame(width: Self.width, height: Self.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(content.accessibilityLabel)
     }
 
     private func badge(_ content: NotificationContent) -> some View {
+        ZStack {
+            if case .song(_, _, let artwork?, _) = banner {
+                Artwork(image: artwork, size: 40, radius: 12)
+            } else {
+                roundBadge(content)
+            }
+        }
+        .frame(width: 40, height: 40)
+        .accessibilityHidden(true)
+    }
+
+    private func roundBadge(_ content: NotificationContent) -> some View {
         ZStack {
             Circle().fill(Palette.notificationBadge)
             switch banner {
@@ -230,8 +248,6 @@ struct NotificationCapsule: View {
                 Icon(name: content.symbol, size: 22).foregroundStyle(.black)
             }
         }
-        .frame(width: 40, height: 40)
-        .accessibilityHidden(true)
     }
 }
 
@@ -305,6 +321,8 @@ extension Banner {
         case .screenshot:
             return NotificationContent(title: "Screenshot", detail: "Copied to clipboard", status: "Saved",
                                        symbol: "gallery-linear", tone: .mint)
+        case .song(let title, let artist, _, _):
+            return NotificationContent(title: title, detail: artist, status: "", symbol: "music-note-linear")
         case .message(let symbol, let text):
             return NotificationContent(title: text, detail: "Ledge", status: "", symbol: symbol)
         }

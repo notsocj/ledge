@@ -112,103 +112,73 @@ struct TimerView: View {
 
     var body: some View {
         if countdown.isActive {
-            HStack(spacing: 20) {
-                TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                    let remaining = countdown.remaining(at: context.date)
-                    VStack(alignment: .leading, spacing: 6) {
+            // The line drains as time runs out.
+            TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                let remaining = countdown.remaining(at: context.date)
+                let tint: Color = countdown.focus?.onBreak == true ? .green : .orange
+                VStack(spacing: 12) {
+                HStack(spacing: 20) {
+                    VStack(alignment: .leading, spacing: 0) {
                         if let focus = countdown.focus {
                             Text(focus.onBreak ? "Break" : "Focus session \(focus.completed + 1)")
                                 .font(Typeface.label)
-                                .foregroundStyle(focus.onBreak ? .green : .orange)
+                                .foregroundStyle(tint)
                         }
                         Text(Countdown.format(remaining))
                             .font(Typeface.display)
                             .tracking(-1) // large digits read better slightly tighter
                             .foregroundStyle(countdown.isRunning ? Palette.paper : Palette.graphite)
                             .rollingDigits(Int(remaining))
-                        Capsule()
-                            .fill(Palette.rail)
-                            .overlay(alignment: .leading) {
-                                GeometryReader { geometry in
-                                    Capsule().fill(countdown.focus?.onBreak == true ? .green : .orange).frame(width: geometry.size.width * (countdown.total > 0 ? remaining / countdown.total : 0))
-                                }
-                            }
-                            .frame(height: 4)
+                    }
+                    Spacer(minLength: 0)
+                    HStack(spacing: 4) {
+                        IconButton(symbol: "close-circle-linear", label: "Cancel timer") { countdown.cancel() }
+                        IconButton(symbol: "add-circle-linear", label: "Add a minute") { countdown.addMinute() }
+                        // Always solid: the one control you reach for mid-session.
+                        IconButton(symbol: countdown.isRunning ? "pause-bold" : "play-bold", label: countdown.isRunning ? "Pause timer" : "Resume timer", size: 17, box: 44, active: true) {
+                            countdown.isRunning ? countdown.pause() : countdown.resume()
+                        }
                     }
                 }
-                HStack(spacing: 2) {
-                    IconButton(symbol: countdown.isRunning ? "pause-bold" : "play-bold", label: countdown.isRunning ? "Pause timer" : "Resume timer", size: 20) {
-                        countdown.isRunning ? countdown.pause() : countdown.resume()
-                    }
-                    IconButton(symbol: "add-circle-linear", label: "Add a minute") { countdown.addMinute() }
-                    IconButton(symbol: "close-circle-linear", label: "Cancel timer") { countdown.cancel() }
+                LevelBar(level: countdown.total > 0 ? remaining / countdown.total : 0, tint: tint)
                 }
+                .animation(.linear(duration: 0.5), value: remaining)
             }
         } else {
             VStack(alignment: .leading, spacing: 12) {
-                // The main thing this tab is for gets the big target; plain timers sit in one row under it.
-                Button {
-                    withAnimation(Motion.easeOut(0.2)) { countdown.startFocus() }
-                } label: {
-                    HStack(spacing: 12) {
-                        Icon(name: "brain-linear", size: 17)
-                            .foregroundStyle(.orange)
-                            .frame(width: 38, height: 38)
-                            .background(Circle().fill(Color.orange.opacity(0.16)))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Start a focus session")
-                                .font(Typeface.title)
-                                .foregroundStyle(Palette.paper)
-                            Text("\(Int(Countdown.focusMinutes)) minutes of focus, then a \(Int(Countdown.breakMinutes)) minute break")
-                                .font(Typeface.caption)
-                                .foregroundStyle(Palette.ash)
-                        }
-                        Spacer(minLength: 8)
-                        if let done = countdown.focus?.completed, done > 0 {
-                            Text(done == 1 ? "1 done today" : "\(done) done today")
-                                .font(Typeface.caption)
-                                .foregroundStyle(Palette.graphite)
-                        }
-                        Icon(name: "play-bold", size: 11)
-                            .foregroundStyle(.black)
-                            .frame(width: 26, height: 26)
-                            .background(Circle().fill(Palette.paper))
+                // The main thing this tab is for gets the big button; plain timers sit in one row under it.
+                HStack(spacing: 20) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(Countdown.format(Countdown.focusMinutes * 60))
+                            .font(Typeface.display)
+                            .tracking(-1)
+                            .foregroundStyle(Palette.paper)
+                            .padding(.top, -8) // the line height leaves a gap above the digits
+                        Text(Self.focusHint(done: countdown.focus?.completed ?? 0))
+                            .font(Typeface.row)
+                            .foregroundStyle(Palette.graphite)
+                    }
+                    Spacer(minLength: 0)
+                    IconButton(symbol: "play-bold", label: "Start a focus session", size: 17, box: 44, active: true) {
+                        withAnimation(Motion.easeOut(0.2)) { countdown.startFocus() }
                     }
                 }
-                .buttonStyle(CardStyle())
-                HStack(spacing: 6) {
+                HStack(spacing: 0) {
                     ForEach(Self.presets, id: \.self) { minutes in
                         Button { withAnimation(Motion.easeOut(0.2)) { countdown.start(minutes: minutes) } } label: {
-                            Text("\(Int(minutes)) min").frame(maxWidth: .infinity)
+                            Text("\(Int(minutes)) min")
                         }
-                        .buttonStyle(TintedStyle(height: 28))
+                        .buttonStyle(SecondaryStyle())
                         .accessibilityLabel("Start a \(Int(minutes)) minute timer")
                     }
                 }
+                .padding(.leading, -10) // the text lines up, not its padding
             }
         }
     }
-}
 
-/// A whole row that's one button: a quiet well that brightens under the pointer and dips when pressed.
-private struct CardStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Card(configuration: configuration)
-    }
-
-    private struct Card: View {
-        let configuration: ButtonStyleConfiguration
-        @State private var hovering = false
-
-        var body: some View {
-            configuration.label
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).fill(hovering ? Palette.rail : Palette.well))
-                .contentShape(RoundedRectangle(cornerRadius: Radius.well, style: .continuous))
-                .scaleEffect(configuration.isPressed ? 0.98 : 1)
-                .onHover { hovering = $0 }
-                .animation(Motion.ease(0.15), value: hovering)
-                .animation(Motion.easeOut(0.16), value: configuration.isPressed)
-        }
+    private static func focusHint(done: Int) -> String {
+        let plan = "Focus, then a \(Int(Countdown.breakMinutes)) minute break"
+        return done == 0 ? plan : "\(plan), \(done) done today"
     }
 }

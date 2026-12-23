@@ -13,9 +13,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.5</string>
+	<string>0.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>6</string>
+	<string>7</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>SUFeedURL</key>
@@ -51,6 +51,8 @@
 	<true/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Ledge shows today's events and Join buttons for your meetings in the notch.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Ledge shows the song playing in Spotify and lets you pause and skip it from the notch.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Ledge shows your headphones' battery in the notch when they connect.</string>
 </dict>

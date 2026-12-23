@@ -12,11 +12,23 @@ final class AudioOutputs {
     private(set) var devices: [Device] = []
     private(set) var current: AudioObjectID?
     @ObservationIgnored var onSwitch: ((String) -> Void)?
+    @ObservationIgnored private let watch = HardwareWatch()
+
+    /// Keeps the menu's list current as headphones and speakers come and go.
+    func start() {
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        watch.follow([.audio(system, kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal),
+                      .audio(system, kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal)])
+        watch.start { [weak self] in self?.refresh() }
+    }
+
+    func stop() { watch.stop() }
 
     func refresh() {
         let found = Self.outputDevices()
         if found != devices { devices = found }
-        current = Self.defaultOutput()
+        let output = Self.defaultOutput()
+        if output != current { current = output }
     }
 
     func select(_ device: Device) {

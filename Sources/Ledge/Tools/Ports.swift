@@ -15,7 +15,10 @@ final class Ports {
 
     private(set) var listeners: [Listener] = []
 
+    func showDemo(_ listeners: [Listener]) { self.listeners = listeners }
+
     func refresh() async {
+        guard Snapshots.folder == nil else { return } // pictures show demo servers, not what this Mac is running
         let found = await Task.detached { Self.parse(Self.lsof()).filter(Self.isYours) }.value
         if found != listeners { listeners = found }
     }
@@ -89,7 +92,8 @@ struct PortsView: View {
                         }
                     }
                     .frame(height: CGFloat(min(ports.listeners.count, 5)) * 34 - 2)
-                    .padding(.horizontal, -10) // the rows' hover fill reaches past the text, so the dots line up with the header
+                    .clipShape(.rect(cornerRadius: Radius.inner, style: .continuous))
+                    .padding(.horizontal, -10) // row text lines up with the page; the hover fill reaches past it
                 }
             }
         }
@@ -142,7 +146,7 @@ private struct PortRow: View {
         .padding(.leading, 10)
         .padding(.trailing, 6)
         .frame(height: 32)
-        .background(RoundedRectangle(cornerRadius: Radius.control + 2, style: .continuous).fill(Palette.well).opacity(hovering || confirming ? 1 : 0))
+        .background(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous).fill(Palette.well).opacity(hovering || confirming ? 1 : 0))
         .onHover { hovering = $0 }
         .task(id: confirming) {
             guard confirming else { return }

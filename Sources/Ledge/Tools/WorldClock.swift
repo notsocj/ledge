@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Up to three cities' times, shown in Home's status row. Chosen in Settings.
+/// Up to three cities' times, shown under the week on Home. Chosen in Settings.
 @Observable @MainActor
 final class WorldClock {
     static let shared = WorldClock()
@@ -13,7 +13,7 @@ final class WorldClock {
     }
 
     private init() {
-        zones = UserDefaults.standard.stringArray(forKey: "worldClock") ?? Self.defaults
+        zones = Snapshots.folder != nil ? Self.defaults : UserDefaults.standard.stringArray(forKey: "worldClock") ?? Self.defaults
     }
 
     /// "America/Los_Angeles" -> "Los Angeles".

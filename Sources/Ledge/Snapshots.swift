@@ -54,23 +54,39 @@ enum Snapshots {
         app.nowPlaying.showDemo(title: "Afterglow", artist: "Northbound", album: "Long Way Home", artwork: demoArtwork(), duration: 214, elapsed: 5)
         app.usage.showDemo(claude: Limit(percent: 42, resetsAt: .now.addingTimeInterval(3 * 3600 + 20 * 60)),
                            codex: Limit(percent: 18, resetsAt: .now.addingTimeInterval(4 * 86_400 + 6 * 3600)))
+        app.agenda.showDemo(["Design review", "Launch plan"])
+        app.ports.showDemo([.init(port: 3000, pid: 0, command: "node"), .init(port: 5173, pid: 0, command: "node"), .init(port: 8000, pid: 0, command: "Python")])
+        app.colorPicker.showDemo(["#FF8A3D", "#863D78", "#211F4D", "#FFDB9E", "#43689A", "#A3BBDC"])
         try? await Task.sleep(for: .seconds(4)) // usage limits load
         app.stats.sample()
         try? await Task.sleep(for: .seconds(1))
         app.stats.sample()
+        for text in ["npm run build && npm run deploy", "Meet at the north gate, 6:30", "#FF8A3D", "https://keepledge.vercel.app"] {
+            app.clipboard.insert(.text(text)) // kept in memory only
+        }
 
         // Each persona alone, a few common mixes, and everything at once.
         let mixes: [[Persona]] = Persona.allCases.map { [$0] } + [[.developer, .designer], [.creator, .developer], [.professional, .student], Persona.allCases]
         app.model.expanded = true
+        // `--only all,developer` renders just those layouts, so a design check takes seconds.
+        let only = CommandLine.arguments.firstIndex(of: "--only").flatMap { CommandLine.arguments.dropFirst($0 + 1).first }?.split(separator: ",").map(String.init)
         for personas in mixes {
             app.preferences.preview = personas
             let name = personas.count == Persona.allCases.count ? "all" : personas.map(\.rawValue).joined(separator: "+")
+            if let only, !only.contains(name) { continue }
             for tab in app.tabs {
                 app.model.tab = tab
                 try? await Task.sleep(for: .milliseconds(700)) // tab tasks load and the island measures itself
                 capture(host, "\(name)-\(tab.rawValue)", in: folder)
             }
         }
+
+        app.preferences.preview = Persona.allCases
+        app.model.tab = .timer
+        app.countdown.startFocus()
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "timer-running", in: folder)
+        app.countdown.cancel()
 
         // Setup, as a developer would see it.
         app.preferences.preview = [.developer]
@@ -89,10 +105,38 @@ enum Snapshots {
         app.preferences.preview = [.essentials] // no mic or camera indicator in front of the music
         try? await Task.sleep(for: .milliseconds(900))
         capture(host, "closed-media", in: folder)
+        // Two at once, and each of the others alone.
+        app.preferences.preview = Persona.allCases
+        app.countdown.startFocus()
+        app.inUse.showDemo(microphone: true, camera: false)
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-timer+media", in: folder)
+        app.countdown.cancel()
+        app.inUse.showDemo(microphone: false, camera: true)
+        app.model.agent(WaitingAgent(name: "Claude", project: "ledge"), waiting: true)
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-agent+media", in: folder)
+        app.inUse.showDemo(microphone: false, camera: false)
+        app.meetingAlerts.count(downTo: .now.addingTimeInterval(105))
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-agent+meeting", in: folder)
+        app.model.agent(WaitingAgent(name: "Claude", project: "ledge"), waiting: false)
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-meeting+media", in: folder)
+        app.meetingAlerts.count(downTo: nil)
+        app.preferences.preview = [.developer] // agents without music in the way
+        app.nowPlaying.showDemo(title: "", artist: "", album: "", artwork: NSImage(), duration: 0, elapsed: 0)
+        app.model.agent(WaitingAgent(name: "Claude", project: "ledge"), waiting: true)
+        try? await Task.sleep(for: .milliseconds(900))
+        capture(host, "closed-agent", in: folder)
+        app.model.agent(WaitingAgent(name: "Claude", project: "ledge"), waiting: false)
+        app.nowPlaying.showDemo(title: "Afterglow", artist: "Northbound", album: "Long Way Home", artwork: demoArtwork(), duration: 214, elapsed: 5)
+        app.preferences.preview = [.essentials]
         let banners: [(String, Banner)] = [
             ("agent-waiting", .agent(name: "Claude", waiting: true, project: "ledge")),
             ("agent-done", .agent(name: "Codex", waiting: false, project: "website")),
             ("meeting", .meeting(title: "Design review", startsAt: .now.addingTimeInterval(110))),
+            ("song", .song(title: "Afterglow", artist: "Northbound", artwork: app.nowPlaying.artwork, accent: app.nowPlaying.accent)),
             ("volume", .level(symbol: "volume-loud-bold", value: 0.6)),
             ("battery", .battery(percent: 54, charging: true)),
             ("color", .color(hex: "#FF8000")),

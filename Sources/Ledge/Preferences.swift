@@ -101,28 +101,28 @@ enum Tool: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .home: "Now playing, your week, quick actions, and a status row for every tool."
+        case .home: "The song that's playing, your next event and your Claude limit."
         case .media: "Song, controls and synced lyrics."
         case .shelf: "Drag files onto the notch to keep them; drag them out when you need them."
         case .clipboard: "The last 30 things you copied. Kept in memory only; passwords from password managers are skipped."
-        case .calendar: "A week strip on Home; click a day for its events, with Join for Zoom, Meet, Teams and Webex."
+        case .calendar: "Your next event on Home, with Join for Zoom, Meet, Teams and Webex. Click the date for the week."
         case .timer: "Countdown timers that tick in the notch."
         case .notes: "A scratchpad that saves as you type."
         case .stats: "CPU, memory, network, battery, and Claude and Codex usage limits."
-        case .keepAwake: "Stops your Mac from sleeping, from the eye button on Home."
-        case .screenshot: "⌃⌥S, or the camera button. Saved to Pictures, copied, and put on the shelf."
+        case .keepAwake: "Stops your Mac from sleeping, from the eye at the top right of the island, or Ledge's menu bar icon."
+        case .screenshot: "⌃⌥S, or Ledge's menu bar icon. Saved to Pictures, copied, and put on the shelf."
         case .volumeHUD: "Shows volume and brightness changes in the notch. Needs Accessibility."
         case .alerts: "Battery when you plug in or run low, and headphone battery when they connect."
         case .windowSnapping: "Drag a window to a screen edge, or ⌃⌥ + arrow keys or Return. Needs Accessibility."
         case .menuBarHider: "Adds Choose Menu Bar Icons… to Ledge's menu, which opens macOS's settings for which apps show icons."
-        case .colorPicker: "⌃⌥P, or the pipette on Home: pick any color on screen. It's copied as hex and kept in the Colors tab."
-        case .meetingAlerts: "A heads-up beside the notch two minutes before each meeting. Uses your calendar."
-        case .worldClock: "Up to three cities' times in Home's status row. Choose them below."
-        case .micMute: "⌃⌥M, or the mic button on Home: mutes your input in every app, with a red mark in the notch."
+        case .colorPicker: "⌃⌥P, or Ledge's menu bar icon: pick any color on screen. It's copied as hex and kept in the Colors tab."
+        case .meetingAlerts: "A heads-up two minutes before each meeting, then a countdown beside the notch until it starts. Uses your calendar."
+        case .worldClock: "Up to three cities' times under the week on Home. Choose them below."
+        case .micMute: "⌃⌥M, or Ledge's menu bar icon: mutes your input in every app, with a red mark in the notch."
         case .ports: "What's listening on localhost, like your dev servers, with Open and Stop."
-        case .audioOutput: "Switch between speakers, AirPods and other outputs from Home."
-        case .agentAlerts: "The notch lights up when Claude Code or Codex finishes or needs you. Connect them below."
-        case .inUse: "Shows beside the notch while any app is using your microphone or camera."
+        case .audioOutput: "Switch between speakers, AirPods and other outputs from Ledge's menu bar icon."
+        case .agentAlerts: "The notch lights up when Claude Code or Codex finishes or needs you, and keeps showing a waiting agent until you open it. Connect them below."
+        case .inUse: "A dot beside the notch while any app is using your camera (green) or microphone (orange)."
         case .f1: "Next-race countdown, weekend times and the latest podium from Jolpica. Off by default; results update after the race."
         }
     }
@@ -150,6 +150,10 @@ final class Preferences {
     /// Whether first-run setup has been finished or skipped.
     var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
     var notificationSounds: Bool { didSet { defaults.set(notificationSounds, forKey: "notificationSounds") } }
+    var musicSource: MusicSource { didSet { defaults.set(musicSource.rawValue, forKey: "musicSource"); onMusicSource?(musicSource) } }
+    /// Whether the closed notch briefly names each new song.
+    var songPeek: Bool { didSet { defaults.set(songPeek, forKey: "songPeek") } }
+    @ObservationIgnored var onMusicSource: ((MusicSource) -> Void)?
     @ObservationIgnored var onChange: ((Tool, Bool) -> Void)?
 
     init(defaults: UserDefaults = .standard) {
@@ -159,6 +163,8 @@ final class Preferences {
         onboarded = defaults.bool(forKey: "onboarded")
         notificationSounds = defaults.object(forKey: "notificationSounds") as? Bool ?? true
         f1Enabled = defaults.bool(forKey: "f1Enabled")
+        musicSource = defaults.string(forKey: "musicSource").flatMap(MusicSource.init) ?? .any
+        songPeek = defaults.object(forKey: "songPeek") as? Bool ?? true
         adoptNewTools()
     }
 
@@ -248,6 +254,9 @@ struct SettingsView: View {
             Section("Everywhere") {
                 ForEach(Tool.everywhere) { toggle($0) }
             }
+            if preferences.isOn(.media) {
+                MusicSettings(preferences: preferences)
+            }
             if preferences.isOn(.agentAlerts) {
                 AgentSettings(agents: .shared)
             }
@@ -329,6 +338,29 @@ struct SettingsView: View {
             } icon: {
                 Icon(name: tool.symbol)
             }
+        }
+    }
+}
+
+private struct MusicSettings: View {
+    @Bindable var preferences: Preferences
+
+    var body: some View {
+        Section {
+            Picker("Show music from", selection: $preferences.musicSource) {
+                ForEach(MusicSource.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            if preferences.musicSource == .spotify {
+                LabeledContent("Artwork and controls") {
+                    Button("Automation settings…") { Spotify.openAutomationSettings() }
+                }
+            }
+            Toggle("Show each new song in the notch", isOn: $preferences.songPeek)
+        } header: {
+            Text("Music")
+        } footer: {
+            Text("With Spotify chosen, videos and other apps never replace your song. macOS asks once to let Ledge control Spotify.")
+                .foregroundStyle(.secondary)
         }
     }
 }

@@ -42,17 +42,16 @@ struct ShelfView: View {
     var body: some View {
         Group {
             if shelf.files.isEmpty {
-                // An outlined drop zone, so the empty shelf shows where files go before anything is dragged.
+                // Outlined only while a file is on its way, to show where it can land.
                 EmptyTab(symbol: "inbox-linear", title: dragging ? "Drop to keep it here" : "Drop files here",
                          hint: dragging ? "Let go and it waits on the shelf. Drag it back out whenever you need it."
                                         : "Drag files onto the notch to keep them handy, then drag them out wherever you need them.")
-                    .padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
-                        .fill(Palette.well.opacity(dragging ? 1 : 0))
-                        .strokeBorder(dragging ? Palette.graphite : Palette.rail, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+                        .strokeBorder(Palette.graphite, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        .opacity(dragging ? 1 : 0))
                     .animation(Motion.ease(0.2), value: dragging)
             } else {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(shelf.files.count == 1 ? "1 file" : "\(shelf.files.count) files")
                             .foregroundStyle(Palette.graphite)
@@ -71,12 +70,13 @@ struct ShelfView: View {
                             }
                         }
                     }
+                    .clipShape(.rect(cornerRadius: Radius.inner, style: .continuous))
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .background {
-            RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
                 .fill(Palette.well)
                 .strokeBorder(Palette.graphite, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                 .opacity(targeted ? 1 : 0)
@@ -102,7 +102,7 @@ private struct DropTile: View {
         }
         .frame(width: 80)
         .padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        .background(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous)
             .fill(Palette.well)
             .strokeBorder(Palette.graphite, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
     }

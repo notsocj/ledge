@@ -25,7 +25,6 @@ private let mixes: [[Persona]] = {
         #expect(layout.tools.isSuperset(of: Persona.basics), "\(label): everyone gets the basics")
         #expect(layout.tools == Set(Persona.basics + personas.flatMap(\.ranking)), "\(label): exactly the tools its personas want")
         #expect(!layout.homeWidgets.isEmpty && Set(layout.homeWidgets.map { "\($0)" }).count == layout.homeWidgets.count, "\(label): Home has widgets, none twice")
-        #expect(Set(layout.chips.map { "\($0)" }).count == layout.chips.count, "\(label): no status chip twice")
         #expect(layout.closedOrder == personas[0].closedOrder, "\(label): the first pick decides the closed notch")
     }
 }
@@ -60,6 +59,6 @@ private let mixes: [[Persona]] = {
     // measured from a snapshot (5 rows came to 309pt). Adding tools past 25 needs a sixth row.
     let chips = Tool.allCases.count - 1 // Home isn't offered; it's always on
     let rows = (chips + 4) / 5
-    let height = 32 + 8 + 91 + CGFloat(rows) * 28 + CGFloat(rows - 1) * 6 + 14
+    let height = NotchModel.topMargin + 32 + 8 + 91 + CGFloat(rows) * 28 + CGFloat(rows - 1) * 6 + 14
     #expect(height <= NotchModel.maxHeight, "\(rows) rows of tools need \(height)pt")
 }

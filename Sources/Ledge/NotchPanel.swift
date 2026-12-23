@@ -20,16 +20,27 @@ enum Banner: Equatable {
     case meeting(title: String, startsAt: Date)
     case mic(muted: Bool)
     case agent(name: String, waiting: Bool, project: String)
+    case song(title: String, artist: String, artwork: NSImage?, accent: NSColor)
 }
 
 @Observable @MainActor
 final class NotchModel {
-    static let width: CGFloat = 560
+    static let width: CGFloat = 532
     static let maxHeight: CGFloat = 330
+    /// Extra room between the screen's edge and the top row, on top of centring it beside the notch.
+    static let topMargin: CGFloat = 4
     /// Space above and below a tab's content inside the open island.
-    static let contentInsets = (top: CGFloat(8), bottom: CGFloat(14))
+    static let contentInsets = (top: CGFloat(8), bottom: CGFloat(10))
 
-    var expanded = false { didSet { updateNotificationAvailability(); onResize?() } }
+    var expanded = false {
+        didSet {
+            if expanded { waitingAgents = [] } // opening the island counts as having seen them
+            updateNotificationAvailability()
+            onResize?()
+        }
+    }
+    /// Agents still waiting on you after their banner has gone, oldest first.
+    private(set) var waitingAgents: [WaitingAgent] = []
     var notchSize = CGSize(width: 180, height: 32)
     var tab: Tool = .home { didSet { onResize?() } }
     /// Each tab's measured content height, so the island fits what it shows and reopening doesn't resize again.
@@ -44,7 +55,7 @@ final class NotchModel {
 
     var expandedSize: CGSize {
         let content = onboarding != nil ? pageHeight : contentHeights[tab] ?? 120
-        return CGSize(width: Self.width, height: min(Self.maxHeight, notchSize.height + Self.contentInsets.top + content + Self.contentInsets.bottom))
+        return CGSize(width: Self.width, height: min(Self.maxHeight, Self.topMargin + notchSize.height + Self.contentInsets.top + content + Self.contentInsets.bottom))
     }
     /// Keep room for the expanded notification surface and its shadow after viewing a short tab.
     var panelHeight: CGFloat {
@@ -67,7 +78,14 @@ final class NotchModel {
         synchronizeNotifications(delivered: notifications.submit(banner, seconds: seconds, at: .now))
     }
 
+    /// An agent asked for you, or finished: finishing clears only that agent's own request in that project.
+    func agent(_ agent: WaitingAgent, waiting: Bool) {
+        waitingAgents.removeAll { $0 == agent }
+        if waiting { waitingAgents.append(agent) }
+    }
+
     func removeNotifications(for tool: Tool) {
+        if tool == .agentAlerts { waitingAgents = [] }
         synchronizeNotifications(delivered: notifications.remove(where: { $0.sourceTool == tool }, at: .now))
     }
 
@@ -101,6 +119,8 @@ final class NotchModel {
     }
 }
 
+struct WaitingAgent: Equatable { let name, project: String }
+
 enum FileDrag { case far, near }
 
 /// Owns the island window and every tool. The window is a fixed, expanded-size panel pinned to the
@@ -125,7 +145,7 @@ final class NotchController {
     let ports = Ports()
     let inUse = InUse()
     let agents = AgentAlerts.shared
-    private lazy var meetingAlerts = MeetingAlerts(agenda: agenda)
+    private(set) lazy var meetingAlerts = MeetingAlerts(agenda: agenda)
     let notes = Notes()
     let stats = SystemStats()
     private let mediaKeys = MediaKeys()
@@ -151,9 +171,19 @@ final class NotchController {
     var showsF1Compact: Bool {
         preferences.isOn(.f1) && model.tab == .f1 && model.fileDrag == nil
             && !(preferences.isOn(.micMute) && microphone.isMuted)
-            && !(preferences.isOn(.inUse) && inUse.any)
-            && !(preferences.isOn(.timer) && countdown.isActive)
-            && !(preferences.isOn(.media) && nowPlaying.hasTrack)
+            && closedActivities.isEmpty
+    }
+
+    /// Everything worth showing beside the closed notch right now, most important first.
+    var closedActivities: [ClosedActivity] {
+        ([.agent, .meeting] + preferences.layout.closedOrder).filter { activity in
+            switch activity {
+            case .agent: preferences.isOn(.agentAlerts) && !model.waitingAgents.isEmpty
+            case .meeting: preferences.isOn(.meetingAlerts) && meetingAlerts.next != nil
+            case .timer: preferences.isOn(.timer) && countdown.isActive
+            case .media: preferences.isOn(.media) && nowPlaying.hasTrack && !nowPlaying.isIdle
+            }
+        }
     }
 
     init() {
@@ -199,6 +229,16 @@ final class NotchController {
         microphone.onChange = { [weak self] in self?.showBanner(.mic(muted: $0)) }
         meetingAlerts.onBanner = { [weak self] in self?.showBanner($0, seconds: 8) }
         audioOutputs.onSwitch = { [weak self] in self?.showBanner(.message(symbol: "speaker-minimalistic-linear", text: $0), seconds: 2.5) }
+        nowPlaying.use(Snapshots.folder == nil && preferences.isOn(.media) ? preferences.musicSource : .any)
+        preferences.onMusicSource = { [weak self] source in
+            guard let self, preferences.isOn(.media) else { return }
+            nowPlaying.use(source)
+        }
+        nowPlaying.onNewSong = { [weak self] in
+            // With the island open you can already see it, and it shouldn't pop up after you close it.
+            guard let self, preferences.songPeek, !model.expanded, Snapshots.folder == nil else { return }
+            showBanner(.song(title: nowPlaying.title, artist: nowPlaying.artist, artwork: nowPlaying.artwork, accent: nowPlaying.accent), seconds: 2.5)
+        }
         preferences.onChange = { [weak self] tool, on in self?.apply(tool, on: on) }
         for tool in Tool.allCases { apply(tool, on: preferences.isOn(tool)) }
         if let folder = Snapshots.folder {
@@ -276,7 +316,9 @@ final class NotchController {
         guard parts.count >= 2, let agent = AgentAlerts.Agent(rawValue: parts[0]) else { return }
         let waiting = parts[1] == "waiting"
         let project = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "project" }?.value ?? ""
-        showBanner(.agent(name: agent == .claude ? "Claude" : "Codex", waiting: waiting, project: project), seconds: waiting ? 10 : 6)
+        let name = agent == .claude ? "Claude" : "Codex"
+        model.agent(WaitingAgent(name: name, project: project), waiting: waiting)
+        showBanner(.agent(name: name, waiting: waiting, project: project), seconds: waiting ? 10 : 6)
     }
 
     func pickColor() {
@@ -305,7 +347,7 @@ final class NotchController {
         switch tool {
         case .f1:
             if on, Snapshots.folder == nil { f1.start() } else { f1.stop() }
-        case .media: if on, Snapshots.folder == nil { nowPlaying.start() } // keeps streaming until relaunch once on; it's cheap. Snapshots use demo music.
+        case .media: if on, Snapshots.folder == nil { nowPlaying.use(preferences.musicSource); nowPlaying.start() } // keeps streaming until relaunch once on; it's cheap. Snapshots use demo music.
         case .clipboard: on ? clipboard.start() : clipboard.stop()
         case .keepAwake: if !on { keepAwake.off() }
         case .volumeHUD: on ? mediaKeys.start() : mediaKeys.stop()
@@ -331,9 +373,9 @@ final class NotchController {
                 microphone.stop()
                 HotKeys.unregister(12)
             }
-        case .meetingAlerts: on ? meetingAlerts.start() : meetingAlerts.stop()
-        case .inUse: on ? inUse.start() : inUse.stop()
-        case .audioOutput: if on { audioOutputs.refresh() }
+        case .meetingAlerts: on && Snapshots.folder == nil ? meetingAlerts.start() : meetingAlerts.stop()
+        case .inUse: on && Snapshots.folder == nil ? inUse.start() : inUse.stop()
+        case .audioOutput: on ? audioOutputs.start() : audioOutputs.stop()
         case .ports, .agentAlerts: break // ports scan while their tab is open; agent links arrive by URL
         case .home, .shelf, .calendar, .timer, .notes, .stats, .menuBarHider, .worldClock: break // nothing to start or stop
         }

@@ -28,8 +28,26 @@ final class Agenda {
         load()
     }
 
+    /// Invented meetings for snapshots, never saved to a calendar: 10:00 and 14:00, or the next full hour once 10:00 has passed.
+    func showDemo(_ titles: [String]) {
+        let calendar = EKCalendar(for: .event, eventStore: store)
+        calendar.cgColor = CGColor(srgbRed: 0.36, green: 0.62, blue: 1, alpha: 1)
+        let morning = Calendar.current.startOfDay(for: .now).addingTimeInterval(10 * 3600)
+        let nextHour = Calendar.current.dateInterval(of: .hour, for: .now)?.end ?? .now
+        week = titles.enumerated().map { index, title in
+            let event = EKEvent(eventStore: store)
+            event.calendar = calendar
+            event.title = title
+            event.startDate = max(morning, nextHour).addingTimeInterval(Double(index) * 4 * 3600)
+            event.endDate = event.startDate.addingTimeInterval(1800)
+            return event
+        }
+        access = .granted
+    }
+
     /// For places that shouldn't trigger the permission prompt.
     func refreshIfAllowed() async {
+        guard Snapshots.folder == nil else { return } // pictures show demo meetings, not yours
         switch EKEventStore.authorizationStatus(for: .event) {
         case .fullAccess: await refresh()
         case .denied, .restricted: access = .denied

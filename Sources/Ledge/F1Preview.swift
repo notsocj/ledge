@@ -51,32 +51,32 @@ import SwiftUI
     private static func capture(_ companion: F1Companion, expanded: Bool, name: String, folder: URL) async throws {
         // Measure the production content, as NotchView does, instead of keeping an oversized mock shell.
         let measurement = NSHostingView(rootView: F1View(companion: companion)
-            .frame(width: NotchModel.width - 48).fixedSize(horizontal: false, vertical: true))
+            .frame(width: NotchModel.width - 32).fixedSize(horizontal: false, vertical: true))
         let islandHeight = ceil(measurement.fittingSize.height) + 32 + NotchModel.contentInsets.top + NotchModel.contentInsets.bottom
         let size = NSSize(width: 624, height: expanded ? islandHeight + 88 : 140)
-        print("\(name): island \(expanded ? 560 : 185 + F1CompactView.wingWidth(for: companion) * 2) × \(expanded ? islandHeight : 32)pt")
+        print("\(name): island \(expanded ? NotchModel.width : 185 + F1CompactView.wingWidth(for: companion) * 2) × \(expanded ? islandHeight : 32)pt")
         let canvas = VStack(alignment: .leading, spacing: 18) {
             Text("F1 companion · Preview data")
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(.black.opacity(0.65))
+                .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.black.opacity(0.65))
             NotificationIsland(banner: nil, notchSize: CGSize(width: 185, height: 32),
                                restingSize: CGSize(width: 185 + F1CompactView.wingWidth(for: companion) * 2, height: 32),
-                               expandedSize: expanded ? CGSize(width: 560, height: islandHeight) : nil) {
+                               expandedSize: expanded ? CGSize(width: NotchModel.width, height: islandHeight) : nil) {
                 if expanded {
                     VStack(spacing: 0) {
                         HStack(spacing: 6) {
                             F1Mark().frame(width: 26, height: 10)
                             Spacer()
                         }
-                        .foregroundStyle(Palette.paper).padding(.horizontal, 24).frame(height: 32)
+                        .foregroundStyle(Palette.paper).padding(.horizontal, 16).frame(height: 32)
                         F1View(companion: companion)
-                            .padding(.top, 8).padding(.horizontal, 24).padding(.bottom, 14)
+                            .padding(.top, 8).padding(.horizontal, 16).padding(.bottom, NotchModel.contentInsets.bottom)
                     }
-                    .frame(width: 560, alignment: .top)
+                    .frame(width: NotchModel.width, alignment: .top)
                 } else {
                     F1CompactView(companion: companion, height: 32)
                 }
             }
-            .frame(width: 560, alignment: .top)
+            .frame(width: NotchModel.width, alignment: .top)
         }
         .padding(32).frame(width: size.width, height: size.height, alignment: .topLeading)
         .background(Color(red: 0.85, green: 0.88, blue: 0.92))

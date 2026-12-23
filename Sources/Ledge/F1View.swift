@@ -1,20 +1,20 @@
 import SwiftUI
 
 /// A quiet companion inside the existing island. Data changes never replay the island's spring.
-/// Weight sets the reading order: the race and the countdown, then the session that's next (highlighted),
+/// Weight sets the reading order: the race and the countdown, then the session that's next (green),
 /// then the rest of the weekend and the last podium.
 struct F1View: View {
     let companion: F1Companion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             header
 
-            HStack(alignment: .top, spacing: 0) {
-                schedule.frame(maxWidth: .infinity, alignment: .leading)
-                Rectangle().fill(Palette.rail).frame(width: 1).padding(.horizontal, 14).padding(.vertical, 2)
-                podium.frame(width: 164, alignment: .leading)
+            HStack(alignment: .top, spacing: 28) {
+                schedule.frame(maxWidth: .infinity, alignment: .topLeading)
+                podium.frame(width: 164, alignment: .topLeading)
             }
+            .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Local times · \(companion.statusText)")
@@ -39,7 +39,7 @@ struct F1View: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(companion.weekend?.name ?? "Formula 1")
-                    .font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.paper)
+                    .font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(Palette.paper)
                     .lineLimit(1).truncationMode(.tail)
                     .help(companion.weekend?.name ?? "Formula 1")
                 Text(companion.weekend.map { "Round \($0.round) · \($0.circuit)" } ?? "The next weekend will appear here.")
@@ -49,7 +49,7 @@ struct F1View: View {
             VStack(alignment: .trailing, spacing: 0) {
                 // A countdown is the biggest thing here; words like "Results pending" stay smaller.
                 Text(companion.countdown)
-                    .font(.system(size: counting ? 22 : 13, weight: .bold))
+                    .font(.system(size: counting ? 22 : 13, weight: .semibold, design: .rounded))
                     .monospacedDigit().foregroundStyle(Palette.paper)
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .rollingDigits(companion.countdown)
@@ -76,7 +76,6 @@ struct F1View: View {
                         sessionRow(session, done: next.map { index < $0 } ?? true, isNext: index == next)
                     }
                 }
-                .padding(.leading, -6)
             } else {
                 Text(companion.isRefreshing ? "Checking the calendar…" : "The next schedule isn’t published yet.")
                     .font(Typeface.body).foregroundStyle(Palette.graphite)
@@ -86,7 +85,7 @@ struct F1View: View {
     }
 
     /// One session: a status mark, its name, then its day and time in aligned columns.
-    /// Done sessions fade, the next one sits on a highlight with how long until it starts, and the race has a flag.
+    /// Done sessions fade, the next one says in green how long until it starts, and the race has a flag.
     private func sessionRow(_ session: F1Session, done: Bool, isNext: Bool) -> some View {
         let isRace = session.id == "race"
         let emphasis = isNext || (isRace && !done)
@@ -103,7 +102,7 @@ struct F1View: View {
                     Circle().strokeBorder(Palette.graphite, lineWidth: 1).frame(width: 6, height: 6)
                 }
             }
-            .frame(width: 18)
+            .frame(width: 18, alignment: .leading)
 
             Text(session.title)
                 .font(emphasis ? Typeface.headline : Typeface.row)
@@ -111,10 +110,8 @@ struct F1View: View {
                 .lineLimit(1)
             if isNext, let start = session.start {
                 Text(Self.until(start, from: companion.now))
-                    .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                    .font(.system(size: 10, weight: .semibold, design: .rounded)).monospacedDigit()
                     .foregroundStyle(Palette.live)
-                    .padding(.horizontal, 6).padding(.vertical, 1)
-                    .background(Capsule().fill(Palette.live.opacity(0.16)))
                     .padding(.leading, 6)
                     .fixedSize()
             }
@@ -130,10 +127,6 @@ struct F1View: View {
                 .frame(minWidth: 58, alignment: .trailing)
         }
         .frame(height: 22)
-        .padding(.leading, 0).padding(.trailing, 6)
-        .background {
-            if isNext { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Palette.well) }
-        }
         .help("\(session.title), \(session.dayLabel()) · \(session.timeLabel())")
         .accessibilityElement(children: .combine)
     }
@@ -171,7 +164,7 @@ struct F1View: View {
                             ChampagneBottle().frame(width: 20, height: 20).padding(-1)
                         } else {
                             Text("\(driver.position)")
-                                .font(.system(size: 10, weight: .bold)).foregroundStyle(.black)
+                                .font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.black)
                                 .frame(width: 18, height: 18)
                                 .background(Circle().fill(driver.position <= 3 ? Self.medals[driver.position - 1] : Palette.rail))
                         }
@@ -200,18 +193,19 @@ struct F1View: View {
 struct F1CompactView: View {
     let companion: F1Companion
     let height: CGFloat
+    var dot: Color?
 
     /// The camera keeps its own space; the wings only reserve what their labels need.
     static func wingWidth(for companion: F1Companion) -> CGFloat {
         let font = companion.isResultsPending ? NSFont.systemFont(ofSize: 10.5, weight: .medium)
             : NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .bold)
         let labelWidth = (companion.countdown as NSString).size(withAttributes: [.font: font]).width
-        // Fourteen points of outer padding plus eight clear of the camera, including offseason dates.
-        return max(64, ceil(labelWidth) + 22)
+        // Eight points of outer padding plus eight clear of the camera, including offseason dates.
+        return max(58, ceil(labelWidth) + 16)
     }
 
     var body: some View {
-        Wings(height: height) {
+        Wings(height: height, dot: dot) {
             F1Mark().frame(width: 28, height: 11)
         } trailing: {
             Text(companion.countdown)
