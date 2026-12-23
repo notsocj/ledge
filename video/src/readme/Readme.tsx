@@ -6,13 +6,13 @@ import {C, FONT, Island, IslandSize, Pinned, clamp, ease, islandSpring, mix, set
 
 type Shot = {src: string; w: number; h: number};
 const shot = (src: string, w: number, h: number): Shot => ({src: `img/readme/${src}.png`, w, h});
-const CLOSED = shot('hero-closed', 542, 64);
-const BOTH = shot('closed-timer', 674, 64);
-const MEETING = shot('banner-meeting', 728, 192);
-const HOME = shot('hero-open', 1112, 486);
+const CLOSED = shot('hero-closed', 522, 64);
+const BOTH = shot('closed-timer', 654, 64);
+const MEETING = shot('banner-meeting', 672, 192);
+const HOME = shot('hero-open', 1064, 256);
 
-/** The island's outline for a shot: shallow shoulders when it's notch-high, the open island's when it's tall. */
-const sizeOf = (s: Shot): IslandSize => (s.h <= 64 ? {width: s.w, height: s.h, t: 12, b: 24} : {width: s.w, height: s.h, t: 28, b: s === MEETING ? 80 : 64}); // the alert's rounder corners cut off its picture's shadow
+/** The island's outline for a shot: small corners when it's notch-high, the open island's when it's tall. */
+const sizeOf = (s: Shot): IslandSize => (s.h <= 64 ? {width: s.w, height: s.h, t: 0, b: 24} : {width: s.w, height: s.h, t: 0, b: 78});
 
 /** A slice of the top of a Mac screen: the menu bar, and the notch in the middle of it. */
 const Screen: React.FC<{width: number; height: number; children: React.ReactNode; still?: boolean; words?: number}> = ({width, height, children, still, words = still ? 0 : 1}) => (
@@ -58,10 +58,10 @@ const LOOP: {at: number; shot: Shot}[] = [
   {at: 30, shot: MEETING},
   {at: 85, shot: CLOSED},
   {at: 110, shot: HOME},
-  {at: 160, shot: shot('tab-music', 1112, 368)},
-  {at: 198, shot: shot('tab-stats', 1112, 444)},
-  {at: 236, shot: shot('tab-ports', 1112, 374)},
-  {at: 274, shot: shot('tab-colors', 1112, 428)},
+  {at: 160, shot: shot('tab-music', 1064, 376)},
+  {at: 198, shot: shot('tab-stats', 1064, 452)},
+  {at: 236, shot: shot('tab-ports', 1064, 382)},
+  {at: 274, shot: shot('tab-colors', 1064, 436)},
   {at: 318, shot: CLOSED},
 ];
 export const LOOP_FRAMES = 350;
@@ -119,7 +119,7 @@ export const ReadmeMoments: React.FC = () => (
     {[
       {s: BOTH, h: 140, title: 'Closed.', text: 'What’s playing on one side, your timer or next meeting on the other.'},
       {s: MEETING, h: 260, title: 'Something happens.', text: 'An alert slides out: a meeting, a low battery, an agent waiting.'},
-      {s: HOME, h: 550, title: 'Hover.', text: 'It opens. Your tools, and what you were doing, in one place.'},
+      {s: HOME, h: 330, title: 'Hover.', text: 'It opens. Your tools, and what you were doing, in one place.'},
     ].map(({s, h, title, text}) => (
       <div key={title}>
         <Still s={s} width={1280} height={h} />
@@ -131,15 +131,15 @@ export const ReadmeMoments: React.FC = () => (
   </AbsoluteFill>
 );
 export const MOMENTS_WIDTH = 1280 + 2 * PAD;
-export const MOMENTS_HEIGHT = 140 + 260 + 550 + 3 * 110 - 44 + 2 * PAD;
+export const MOMENTS_HEIGHT = 140 + 260 + 330 + 3 * 110 - 44 + 2 * PAD;
 
 const PERSONAS = [
-  {name: 'Developer', src: 'hero-open', h: 486, leads: 'Claude and Codex usage, agent alerts, ports'},
-  {name: 'Designer', src: 'home-designer', h: 486, leads: 'Color picker, file shelf, screenshots'},
-  {name: 'Creator', src: 'home-creator', h: 396, leads: 'Now playing, timers, mic and camera'},
-  {name: 'Student', src: 'home-student', h: 486, leads: 'Focus timer, notes, calendar'},
-  {name: 'Professional', src: 'home-professional', h: 486, leads: 'Meetings, mic mute, world clock'},
-  {name: 'Essentials', src: 'home-essentials', h: 486, leads: 'Music, shelf, clipboard, calendar'},
+  {name: 'Developer', src: 'hero-open', h: 256, leads: 'Claude and Codex usage, agent alerts, ports'},
+  {name: 'Designer', src: 'home-designer', h: 256, leads: 'Color picker, file shelf, screenshots'},
+  {name: 'Creator', src: 'home-creator', h: 256, leads: 'Now playing, timers, mic and camera'},
+  {name: 'Student', src: 'home-student', h: 256, leads: 'Focus timer, notes, calendar'},
+  {name: 'Professional', src: 'home-professional', h: 256, leads: 'Meetings, mic mute, world clock'},
+  {name: 'Essentials', src: 'home-essentials', h: 256, leads: 'Music, shelf, clipboard, calendar'},
 ];
 
 /** Six people, six Homes: what you pick in setup decides what the island leads with. */
@@ -147,7 +147,7 @@ export const ReadmePersonas: React.FC = () => (
   <AbsoluteFill style={{...card, display: 'grid', gridTemplateColumns: '1240px 1240px', columnGap: 40, alignContent: 'start'}}>
     {PERSONAS.map((p) => (
       <div key={p.name}>
-        <Still s={shot(p.src, 1112, p.h)} width={1240} height={540} />
+        <Still s={shot(p.src, 1064, p.h)} width={1240} height={320} />
         <div style={{...caption, fontSize: 50, marginBottom: 50}}>
           <span style={label}>{p.name}</span> <span style={{color: C.mist}}>{p.leads}</span>
         </div>
@@ -156,4 +156,4 @@ export const ReadmePersonas: React.FC = () => (
   </AbsoluteFill>
 );
 export const PERSONAS_WIDTH = 2 * 1240 + 40 + 2 * PAD;
-export const PERSONAS_HEIGHT = 3 * (540 + 138) - 50 + 2 * PAD; // caption: 50px type at 1.35, 20 above, 50 below
+export const PERSONAS_HEIGHT = 3 * (320 + 138) - 50 + 2 * PAD; // caption: 50px type at 1.35, 20 above, 50 below

@@ -42,6 +42,6 @@ private func reply(_ title: String, state: String = "playing") -> String {
     play("Two")
     play("Three")
     play("Three")
-    try await Task.sleep(for: .milliseconds(1300))
+    try await eventually { !announced.isEmpty }
     #expect(announced == ["Three"])
 }

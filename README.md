@@ -33,7 +33,8 @@
 </p>
 
 Ledge turns the MacBook notch into a small, quiet island of everyday tools. Hover the notch and it
-opens: what's playing, your week, quick actions, and a single status row for everything else. Brief
+opens: the song that's playing, your next event and your Claude limit, with every other tool a tab away.
+Point at the song for its controls, or click the date for the week. Brief
 alerts (volume, battery, a meeting starting, an AI agent waiting on you) expand the same island in place,
 then it settles back to its compact shape. On Macs without a notch it sits at the top of the screen as a pill, and on Windows
 it floats as a pill at the top centre of the screen.
@@ -69,7 +70,7 @@ releasing it, is in [windows/README.md](windows/README.md).
 
 ## How it works
 
-<img src="docs/readme/moments.png" width="100%" alt="Three states of the island: closed in the notch with music on one side and a timer on the other; a meeting alert growing out of the notch; and open on Home with music, the week's calendar and a status row">
+<img src="docs/readme/moments.png" width="100%" alt="Three states of the island: closed in the notch with music on one side and a timer on the other; a meeting alert growing out of the notch; and open on Home with the song, the next event and the Claude limit">
 
 ## What you do decides what you get
 
@@ -118,6 +119,9 @@ awake · Screenshots · Audio output switching · World clock · Menu bar icon s
 | ⌃⌥ S | Screenshot an area (saved, copied, and put on the shelf) |
 | ⌃⌥ P | Pick a color anywhere on screen |
 | ⌃⌥ M | Mute or unmute the microphone |
+
+Mute, keep awake, screenshots, the color picker and sound output are also in Ledge's menu bar menu, and
+keep awake is the eye at the end of the island's top row.
 
 ## Privacy
 
@@ -178,7 +182,7 @@ results-pending and empty states with fixed demo data, without contacting Jolpic
 Sources/Ledge/
   LedgeApp.swift       app entry, menu bar item, Settings window
   NotchPanel.swift       the island window, hover, banners, tool wiring
-  NotchView.swift        island shell: closed states, tab pills, open layout
+  NotchView.swift        island shell: closed states, tab icons, open layout
   Design.swift           colours, type scale, motion, notch shape, icons, buttons
   Persona.swift          personas and how they merge into a layout
   Preferences.swift      tools, switches, Settings

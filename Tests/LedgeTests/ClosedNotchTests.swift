@@ -36,14 +36,18 @@ import Testing
     try await Task.sleep(for: .milliseconds(200))
     #expect(!player.isIdle) // playing again cancels the wait
     play(false)
-    try await Task.sleep(for: .milliseconds(200))
-    #expect(player.isIdle)
+    try await eventually { player.isIdle }
 }
 
 @Test @MainActor func theMeetingCountdownEndsWhenItStarts() async throws {
     let alerts = MeetingAlerts(agenda: Agenda())
     alerts.count(downTo: .now.addingTimeInterval(0.1))
     #expect(alerts.next != nil)
-    try await Task.sleep(for: .milliseconds(300))
-    #expect(alerts.next == nil)
+    try await eventually { alerts.next == nil }
+}
+
+/// Waits for something on a timer to happen, so a busy machine makes a test slower rather than wrong.
+@MainActor func eventually(_ happened: () -> Bool) async throws {
+    for _ in 0..<500 where !happened() { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(happened())
 }

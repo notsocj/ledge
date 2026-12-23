@@ -1,4 +1,6 @@
-/* Ledge: the website. Colours come from the app icon's dusk sky; type is SF Pro, like the app. */
+/* Ledge: the website. Colours come from the app icon's dusk sky; type is SF Pro Rounded, like the app. */
+/* Only Safari can use Apple's rounded system font, so other browsers get Nunito, the closest open one. */
+@font-face { font-family: "Nunito"; src: url(assets/nunito.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
 :root {
   --night: #070e1a;
   --dusk: #10203a;
@@ -25,19 +27,19 @@ body {
   overflow-x: clip;
   background: var(--night);
   color: var(--cream);
-  font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  font: 500 17px/1.55 ui-rounded, "SF Pro Rounded", "Nunito", -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; border-radius: 6px; }
 
-h1, h2, h3 { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; margin: 0; }
-h1 { font-size: clamp(44px, 7.4vw, 92px); line-height: 1.02; letter-spacing: -0.04em; font-weight: 700; }
-h2 { font-size: clamp(32px, 4.6vw, 54px); line-height: 1.06; letter-spacing: -0.03em; font-weight: 700; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(44px, 6.8vw, 84px); line-height: 1.02; letter-spacing: -0.03em; font-weight: 700; }
+h2 { font-size: clamp(32px, 4.6vw, 54px); line-height: 1.06; letter-spacing: -0.02em; font-weight: 700; }
 h3 { font-size: 19px; line-height: 1.3; letter-spacing: -0.01em; font-weight: 650; }
 p { margin: 0; }
-.lede { color: var(--mist); font-size: clamp(17px, 1.6vw, 20px); max-width: 40ch; }
+.lede { color: var(--mist); font-size: clamp(17px, 1.6vw, 20px); max-width: 40ch; text-wrap: pretty; }
 
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 650; letter-spacing: -0.01em; }
 .brand img { width: 26px; height: 26px; }
@@ -60,7 +62,7 @@ p { margin: 0; }
 /* Hero: a dusk sky and the top of a MacBook screen */
 .hero {
   position: relative; overflow: hidden;
-  padding: 128px 0 120px;
+  padding: 84px 0 110px;
   background:
     radial-gradient(120% 70% at 50% 110%, rgba(143, 178, 218, 0.35), transparent 60%),
     linear-gradient(180deg, var(--night) 0%, var(--dusk) 42%, #24467a 82%, var(--horizon) 100%);
@@ -96,9 +98,9 @@ h1 .rise { display: inline-block; }
 }
 .fineprint { color: var(--ash); font-size: 14px; }
 
-.stage { width: min(900px, 100% - 32px); margin: 56px auto 0; position: relative; }
+.stage { width: min(940px, 100% - 32px); margin: 44px auto 0; position: relative; }
 .screen {
-  position: relative; aspect-ratio: 900 / 290;
+  position: relative; aspect-ratio: 740 / 200;
   border-radius: 22px 22px 0 0;
   background:
     linear-gradient(180deg, rgba(7, 14, 26, 0.0), rgba(7, 14, 26, 0.35)),
@@ -107,41 +109,42 @@ h1 .rise { display: inline-block; }
   overflow: hidden;
 }
 .menubar {
-  position: absolute; inset: 0 0 auto 0; height: 11%; /* 32pt of a 290pt-tall slice */
+  position: absolute; inset: 0 0 auto 0; height: 16%; /* 32pt of a 200pt-tall slice */
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 2.4%;
   background: rgba(10, 18, 32, 0.38);
   backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
-  font-size: clamp(9px, 1.45vw, 13px); font-weight: 600; color: rgba(255, 255, 255, 0.92);
+  font-size: clamp(8px, 1.6vw, 15px); font-weight: 600; color: rgba(255, 255, 255, 0.92);
 }
-.menubar span { white-space: nowrap; }
+.menubar span, .menubar img { white-space: nowrap; transition: opacity 200ms ease; }
+.screen:has(.is-open) .menubar :is(span, img) { opacity: 0; } /* the island opens over them, so they step aside */
 .menubar .left, .menubar .right { display: flex; gap: 1.8em; align-items: center; }
 .menubar .right img { width: 1.35em; height: 1.35em; filter: invert(1); opacity: 0.9; }
 
-/* The island. Everything is a share of the 556pt-wide open render, so it scales with the screen. */
+/* The island. Everything is a share of the 532pt-wide open render, so it scales with the screen. */
 .island {
   position: absolute; top: 0; left: 50%; translate: -50% 0;
-  width: 61.8%; /* 556 / 900 */
+  width: 71.9%; /* 532 / 740 */
 }
 .island .open {
   width: 100%;
-  clip-path: inset(0 25.63% 86.83% 25.63% round 0 0 10px 10px); /* the closed island: 271 x 32 of 556 x 243 */
+  clip-path: inset(0 25.47% 75% 25.47% round 0 0 14px 14px); /* the closed island: 261 x 32 of 532 x 128 */
   transition: clip-path 520ms var(--ease-island);
 }
 .island .closed {
-  position: absolute; top: 0; left: 25.63%; width: 48.74%;
+  position: absolute; top: 0; left: 25.47%; width: 49.06%;
   transition: opacity 140ms ease 60ms;
 }
 .island.is-open .open { clip-path: inset(0 0 0 0 round 0 0 30px 30px); }
 .island.is-open .closed, .island.is-banner .closed { opacity: 0; transition-delay: 0ms; }
-/* An alert grows out of the notch: it starts exactly the size of the closed island (271 x 32 of 364 x 102). */
+/* An alert grows out of the notch: it starts exactly the size of the closed island (261 x 32 of 360 x 102, shadow included). */
 .island .banner {
-  position: absolute; top: 0; left: 17.27%; width: 65.47%; /* 364 / 556, centred */
-  opacity: 0; clip-path: inset(0 12.77% 68.63% 12.77% round 0 0 10px 10px);
+  position: absolute; top: 0; left: 16.17%; width: 67.67%; /* 360 / 532, centred */
+  opacity: 0; clip-path: inset(0 13.75% 68.63% 13.75% round 0 0 14px 14px);
   transition: clip-path 520ms var(--ease-island), opacity 140ms ease;
 }
 .island.is-banner .banner { opacity: 1; clip-path: inset(0); } /* the picture has its own corners and shadow */
-.hotspot { position: absolute; top: 0; left: 24%; width: 52%; height: 17%; cursor: pointer; }
+.hotspot { position: absolute; top: 0; left: 24%; width: 52%; height: 32%; cursor: pointer; }
 .hint { text-align: center; color: var(--ash); font-size: 13px; margin-top: 18px; transition: opacity 300ms ease; }
 
 /* Sections */
@@ -154,12 +157,12 @@ section { width: var(--page); margin: 0 auto; padding: 120px 0 0; }
 .personas { display: grid; grid-template-columns: 240px 1fr; gap: 48px; align-items: center; }
 .persona-list { display: grid; gap: 4px; position: relative; }
 .persona-indicator {
-  position: absolute; top: 0; left: 0; border-radius: 12px; background: var(--rail); pointer-events: none;
+  position: absolute; top: 0; left: 0; border-radius: 999px; background: var(--rail); pointer-events: none;
   transition: transform 380ms var(--ease-island);
 }
 .persona {
   display: flex; align-items: center; gap: 12px; width: 100%;
-  padding: 12px 14px; border: 0; border-radius: 12px;
+  padding: 12px 18px; border: 0; border-radius: 999px;
   background: transparent; color: var(--mist); text-align: left;
   font: inherit; font-weight: 600; cursor: pointer;
   position: relative; /* above the sliding pill */
@@ -174,7 +177,7 @@ section { width: var(--page); margin: 0 auto; padding: 120px 0 0; }
 .persona-view { display: grid; gap: 22px; }
 /* A slice of screen: dusk wallpaper with the island hanging from its top edge, where it really lives. */
 .screen-slice {
-  border-radius: 20px; overflow: hidden; border: 1px solid var(--rail);
+  border-radius: 34px; overflow: hidden; /* the island's own corner */
   background: radial-gradient(90% 150% at 50% 135%, #4a73a6 0%, #1f3a62 55%, #0f1d33 100%);
   padding: 0 6% 7%;
 }
@@ -190,25 +193,25 @@ section { width: var(--page); margin: 0 auto; padding: 120px 0 0; }
 /* Closed-notch moments */
 .moments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .moment {
-  border-radius: 18px; overflow: hidden;
+  border-radius: 34px; overflow: hidden;
   background: radial-gradient(90% 160% at 50% 140%, #3f6596, #1a3256 60%, #0f1d33);
-  border: 1px solid var(--rail);
 }
 .moment .bar { position: relative; display: grid; justify-items: center; padding-bottom: 26px; background: rgba(8, 14, 26, 0.28); }
-.moment .bar img { width: 88%; max-width: 364px; height: auto; } /* banners shrink to their card, pinned to the top like on screen */
+.moment .bar img { width: 88%; max-width: 360px; height: auto; } /* banners shrink to their card, pinned to the top like on screen */
 /* Each card's alert grows out of the notch as the card arrives, the way it does on screen. */
-.moment .bar img { clip-path: inset(0 24.6% 68.63% 24.6% round 0 0 10px 10px); transition: clip-path 620ms var(--ease-island) calc(240ms + var(--i, 0) * 70ms); }
+.moment .bar img { clip-path: inset(0 24.3% 68.63% 24.3% round 0 0 10px 10px); transition: clip-path 620ms var(--ease-island) calc(240ms + var(--i, 0) * 70ms); }
 .moment.is-in .bar img { clip-path: inset(0); }
-.moment p { padding: 16px 18px 18px; color: var(--mist); font-size: 15px; }
+.moment p { padding: 18px 24px 24px; color: var(--mist); font-size: 15px; }
 .moment strong { color: var(--cream); font-weight: 650; display: block; margin-bottom: 2px; }
 
 /* Open tabs */
 .rows { display: grid; gap: 88px; }
 .row { display: grid; grid-template-columns: 1.25fr 1fr; gap: 56px; align-items: center; }
+.row:nth-child(even) { grid-template-columns: 1fr 1.25fr; } /* the picture keeps the wide side */
 .row:nth-child(even) .row-image { order: 2; }
 .row-image img { width: 100%; }
 /* A tab opens downward from the notch, like hovering the real one. */
-.row-image img { clip-path: inset(0 27% 82% 27% round 0 0 10px 10px); transition: clip-path 900ms var(--ease-island) 160ms; }
+.row-image img { clip-path: inset(0 25.5% 82% 25.5% round 0 0 10px 10px); transition: clip-path 900ms var(--ease-island) 160ms; }
 .row.is-in .row-image img { clip-path: inset(0 0 0 0 round 0 0 28px 28px); }
 .row-copy { opacity: 0; translate: 0 12px; transition: opacity 600ms var(--ease-out) 320ms, translate 600ms var(--ease-out) 320ms; }
 .row.is-in .row-copy { opacity: 1; translate: 0 0; }
@@ -218,14 +221,14 @@ section { width: var(--page); margin: 0 auto; padding: 120px 0 0; }
 /* Agents */
 .agents {
   display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center;
-  padding: 56px; border-radius: 28px; border: 1px solid var(--rail);
+  padding: 56px; border-radius: 34px;
   background: radial-gradient(120% 120% at 0% 0%, rgba(67, 104, 154, 0.35), transparent 60%), #0b1628;
 }
 .agent-banners { display: grid; justify-items: center; }
 /* One notch, two agents: the banners share a spot and take turns. */
 .agent-banners img {
-  grid-area: 1 / 1; width: min(364px, 100%); height: auto;
-  opacity: 0; clip-path: inset(0 24.6% 68.63% 24.6% round 0 0 10px 10px);
+  grid-area: 1 / 1; width: min(360px, 100%); height: auto;
+  opacity: 0; clip-path: inset(0 24.3% 68.63% 24.3% round 0 0 10px 10px);
   transition: clip-path 520ms var(--ease-island), opacity 160ms ease;
 }
 .agent-banners img.is-shown { opacity: 1; clip-path: inset(0); }
@@ -237,7 +240,7 @@ section { width: var(--page); margin: 0 auto; padding: 120px 0 0; }
 .key { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--rail); }
 .key span { color: var(--mist); }
 kbd {
-  font: 600 15px -apple-system, system-ui, sans-serif; color: var(--cream); white-space: nowrap;
+  font: inherit; font-size: 15px; font-weight: 600; color: var(--cream); white-space: nowrap;
   padding: 4px 10px; border-radius: 8px; background: rgba(255, 248, 239, 0.06);
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 0 0 1px var(--rail);
   transition: translate 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
@@ -255,7 +258,7 @@ kbd {
 .points strong { color: var(--cream); font-weight: 650; }
 
 .price { text-align: center; display: grid; justify-items: center; gap: 18px; }
-.price .amount { font: 700 clamp(64px, 10vw, 120px)/1 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: -0.05em; }
+.price .amount { font: inherit; font-size: clamp(64px, 10vw, 120px); font-weight: 700; line-height: 1; letter-spacing: -0.05em; }
 .price .amount .digits { display: inline-flex; overflow: hidden; padding: 0.04em 0.02em; }
 .price .amount .digits span { display: inline-block; translate: 0 105%; transition: translate 800ms var(--ease-island) calc(150ms + var(--i, 0) * 55ms); }
 .price.is-in .amount .digits span { translate: 0 0; }
@@ -326,15 +329,24 @@ footer .credits a { color: var(--mist); }
 @media (max-width: 860px) {
   footer { grid-template-columns: 1fr; }
   .footer-links { justify-content: flex-start; }
-  .personas, .row, .agents, .split { grid-template-columns: 1fr; gap: 28px; }
+  .personas, .row, .row:nth-child(even), .agents, .split { grid-template-columns: 1fr; gap: 28px; }
   .row:nth-child(even) .row-image { order: 0; }
   .persona-list { grid-template-columns: repeat(3, 1fr); }
+  .screen-slice, .moment, .agents { border-radius: 26px; }
   .persona { justify-content: center; padding: 10px 8px; font-size: 14px; }
   .persona .icon { display: none; }
   .moments { grid-template-columns: 1fr; }
   .keys { grid-template-columns: 1fr; }
   .agents { padding: 32px 22px; }
   section { padding-top: 88px; }
+}
+
+/* Phones: a narrower slice of the screen, so the island is large enough to read. */
+@media (max-width: 560px) {
+  .screen { aspect-ratio: 590 / 190; }
+  .menubar { height: 17%; }
+  .menubar .left span:nth-child(n + 2), .menubar .right img { display: none; }
+  .island { width: 90.2%; } /* 532 / 590 */
 }
 
 /* Privacy page */
